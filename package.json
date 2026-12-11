@@ -1,7 +1,7 @@
 {
   "name": "keymanager",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "type": "module",
   "scripts": {
     "build": "vite build web",
@@ -9,7 +9,7 @@
     "test": "node --test test/api.test.js",
     "autostart:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-autostart.ps1",
     "autostart:uninstall": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uninstall-autostart.ps1",
-    "restart": "powershell -NoProfile -Command \"Stop-ScheduledTask .KeyManager; Start-ScheduledTask .KeyManager\""
+    "restart": "powershell -NoProfile -Command \"Stop-ScheduledTask .KeyManager; Start-Sleep -Seconds 3; Start-ScheduledTask .KeyManager\""
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",

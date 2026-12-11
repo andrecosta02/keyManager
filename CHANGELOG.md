@@ -5,6 +5,20 @@ Todas as mudanças relevantes do KeyManager ficam registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.5.0] - 2026-12-11
+
+### Alterado
+- Configurações têm **um único botão "Salvar"**, no topo, ao lado do "X", no lugar de
+  "Salvar segurança" e "Salvar alertas". Ele só fica ativo quando há alterações.
+- Fechar as Configurações com alterações não salvas pede confirmação.
+- **Linha fina dividindo as colunas** das Configurações.
+- **"Sobre"** foi para o rodapé das Configurações, centralizado.
+- O botão de **recolher/expandir o menu** fica no rodapé, embaixo de "Bloquear". Antes ele ficava
+  ao lado do nome do app e, com o menu no tamanho mínimo, ficava por cima do nome.
+
+### Corrigido
+- `npm run restart` espera a instância anterior liberar a porta antes de subir a nova.
+
 ## [1.4.0] - 2026-12-11
 
 ### Adicionado
@@ -81,6 +95,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Corrigido
 - O menu lateral fica fixo na tela; com muitas senhas, os botões de Configurações e Bloquear sumiam ao rolar.
 
+[1.5.0]: https://github.com/andrecosta02/keyManager/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/andrecosta02/keyManager/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/andrecosta02/keyManager/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/andrecosta02/keyManager/compare/v1.1.0...v1.2.0

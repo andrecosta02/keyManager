@@ -16,7 +16,7 @@ function ThemePicker() {
 // Janelas abertas, da mais antiga para a mais recente: o Esc fecha só a de cima.
 const openModals = [];
 
-export function Modal({ title, onClose, wide = false, children }) {
+export function Modal({ title, onClose, wide = false, actions = null, children }) {
   // Fecha ao clicar fora, mas só se o clique começou fora: arrastar uma seleção
   // de texto de dentro do modal até o fundo não deve fechá-lo.
   const pressedOutside = useRef(false);
@@ -42,7 +42,13 @@ export function Modal({ title, onClose, wide = false, children }) {
       onMouseDown={(e) => { pressedOutside.current = isBackdrop(e); }}
       onClick={(e) => { if (pressedOutside.current && isBackdrop(e)) onClose(); }}>
       <div className={`card modal${wide ? ' wide' : ''}`} role="dialog" aria-label={title}>
-        <header><h3>{title}</h3><button type="button" onClick={onClose} aria-label="Fechar">✕</button></header>
+        <header>
+          <h3>{title}</h3>
+          <div className="modal-actions">
+            {actions}
+            <button type="button" onClick={onClose} aria-label="Fechar">✕</button>
+          </div>
+        </header>
         {children}
       </div>
     </div>
@@ -311,50 +317,55 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
   const [prefs, setPrefs] = useState(settings);
   const [sub, setSub] = useState(null); // janela aberta por cima: 'hello' ou 'password'
   const check = (key) => ({ checked: prefs[key], onChange: (e) => setPrefs({ ...prefs, [key]: e.target.checked }) });
-  const savePrefs = (message) => async () => {
-    await api('/settings', {
-      method: 'PUT',
-      body: { ...prefs, maxAgeDays: Number(prefs.maxAgeDays), idleMinutes: Number(prefs.idleMinutes) },
-    });
+  const number = (key) => ({ value: prefs[key], onChange: (e) => setPrefs({ ...prefs, [key]: e.target.value }) });
+  const normalized = { ...prefs, maxAgeDays: Number(prefs.maxAgeDays), idleMinutes: Number(prefs.idleMinutes) };
+  const dirty = JSON.stringify(normalized) !== JSON.stringify(settings);
+
+  // Um único "Salvar" (no topo, ao lado do X) grava todas as configurações.
+  const save = useSubmit(async () => {
+    await api('/settings', { method: 'PUT', body: normalized });
     onSettingsSaved();
-    notify(message);
+    notify('Configurações salvas');
+  });
+  const close = () => {
+    if (dirty && !window.confirm('Há alterações não salvas. Fechar mesmo assim?')) return;
+    onClose();
   };
-  const alerts = useSubmit(savePrefs('Alertas atualizados'));
-  const locking = useSubmit(savePrefs('Segurança atualizada'));
   const closeSub = () => setSub(null);
+
+  const saveButton = (
+    <button className="primary" form="settings-form" disabled={!dirty || save.busy} title={dirty ? 'Salvar alterações' : 'Nada para salvar'}>
+      {save.busy ? 'Salvando…' : 'Salvar'}
+    </button>
+  );
 
   return (
     <>
-      <Modal title="Configurações" onClose={onClose} wide>
-        <div className="settings-grid">
-          <div className="settings-column">
-            <section>
-              <h4>Aparência</h4>
-              <ThemePicker />
-              <p className="muted">Automático segue o tema do Windows.</p>
-            </section>
+      <Modal title="Configurações" onClose={close} wide actions={saveButton}>
+        <form id="settings-form" onSubmit={save.submit}>
+          <div className="settings-grid">
+            <div className="settings-column">
+              <section>
+                <h4>Aparência</h4>
+                <ThemePicker />
+                <p className="muted">Aplica na hora. Automático segue o tema do Windows.</p>
+              </section>
 
-            <section>
-              <h4>Atalhos</h4>
-              <ul className="shortcuts muted">
-                <li><kbd>Ctrl</kbd>+<kbd>K</kbd> buscar</li>
-                <li><kbd>Alt</kbd>+<kbd>N</kbd> nova senha</li>
-                <li><kbd>Alt</kbd>+<kbd>B</kbd> bloquear</li>
-                <li><kbd>Alt</kbd>+<kbd>M</kbd> recolher/expandir o menu</li>
-                <li><kbd>Esc</kbd> fechar janela</li>
-              </ul>
-            </section>
+              <section>
+                <h4>Atalhos</h4>
+                <ul className="shortcuts muted">
+                  <li><kbd>Ctrl</kbd>+<kbd>K</kbd> buscar</li>
+                  <li><kbd>Alt</kbd>+<kbd>N</kbd> nova senha</li>
+                  <li><kbd>Alt</kbd>+<kbd>B</kbd> bloquear</li>
+                  <li><kbd>Alt</kbd>+<kbd>M</kbd> recolher/expandir o menu</li>
+                  <li><kbd>Esc</kbd> fechar janela</li>
+                </ul>
+              </section>
+            </div>
 
-            <section>
-              <h4>Sobre</h4>
-              <p className="muted">KeyManager v{__APP_VERSION__} · as novidades de cada versão estão no CHANGELOG.md do projeto.</p>
-            </section>
-          </div>
-
-          <div className="settings-column">
-            <section>
-              <h4>Segurança</h4>
-              <form onSubmit={locking.submit}>
+            <div className="settings-column">
+              <section>
+                <h4>Segurança</h4>
                 <label className="check">
                   <input type="checkbox" {...check('lockOnWindowsLock')} />
                   Bloquear junto com o Windows (Win+L, suspensão)
@@ -364,37 +375,32 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
                   Pedir senha mestra ou Windows Hello para ver ou copiar senhas (vale por 2 min)
                 </label>
                 <label>Bloquear após ficar sem uso por (minutos)
-                  <input type="number" min="1" max="60" required value={prefs.idleMinutes}
-                    onChange={(e) => setPrefs({ ...prefs, idleMinutes: e.target.value })} />
+                  <input type="number" min="1" max="60" required {...number('idleMinutes')} />
                 </label>
-                {locking.error}
-                <button disabled={locking.busy}>Salvar segurança</button>
-              </form>
-            </section>
+              </section>
 
-            <section>
-              <h4>Acesso</h4>
-              <div className="setting-row">
-                <span>
-                  <strong>Windows Hello</strong>
-                  <span className="muted">{hello ? 'Ativado neste computador' : 'Desativado'}</span>
-                </span>
-                <button type="button" onClick={() => setSub('hello')}>{hello ? 'Gerenciar' : 'Ativar'}</button>
-              </div>
-              <div className="setting-row">
-                <span>
-                  <strong>Senha mestra</strong>
-                  <span className="muted">Usada para abrir o cofre e os backups</span>
-                </span>
-                <button type="button" onClick={() => setSub('password')}>Trocar</button>
-              </div>
-            </section>
-          </div>
+              <section>
+                <h4>Acesso</h4>
+                <div className="setting-row">
+                  <span>
+                    <strong>Windows Hello</strong>
+                    <span className="muted">{hello ? 'Ativado neste computador' : 'Desativado'}</span>
+                  </span>
+                  <button type="button" onClick={() => setSub('hello')}>{hello ? 'Gerenciar' : 'Ativar'}</button>
+                </div>
+                <div className="setting-row">
+                  <span>
+                    <strong>Senha mestra</strong>
+                    <span className="muted">Usada para abrir o cofre e os backups</span>
+                  </span>
+                  <button type="button" onClick={() => setSub('password')}>Trocar</button>
+                </div>
+              </section>
+            </div>
 
-          <div className="settings-column">
-            <section>
-              <h4>Alertas</h4>
-              <form onSubmit={alerts.submit}>
+            <div className="settings-column">
+              <section>
+                <h4>Alertas</h4>
                 <label className="check">
                   <input type="checkbox" {...check('reuseAlert')} />
                   Avisar quando a mesma senha for usada em mais de um lugar
@@ -408,21 +414,22 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
                   Avisar sobre senhas antigas
                 </label>
                 <label>Considerar antiga depois de (dias)
-                  <input type="number" min="30" max="3650" required disabled={!prefs.ageAlert} value={prefs.maxAgeDays}
-                    onChange={(e) => setPrefs({ ...prefs, maxAgeDays: e.target.value })} />
+                  <input type="number" min="30" max="3650" required disabled={!prefs.ageAlert} {...number('maxAgeDays')} />
                 </label>
-                {alerts.error}
-                <button disabled={alerts.busy}>Salvar alertas</button>
-              </form>
-            </section>
+              </section>
 
-            <section>
-              <h4>Backup</h4>
-              <p className="muted">Arquivo criptografado; abre com a senha mestra atual. Guarde fora deste notebook.</p>
-              <a className="button" href="/api/export" download>Baixar backup</a>
-            </section>
+              <section>
+                <h4>Backup</h4>
+                <p className="muted">Arquivo criptografado; abre com a senha mestra atual. Guarde fora deste notebook.</p>
+                <a className="button" href="/api/export" download>Baixar backup</a>
+              </section>
+            </div>
           </div>
-        </div>
+          {save.error}
+        </form>
+        <footer className="modal-footer muted">
+          KeyManager v{__APP_VERSION__} · as novidades de cada versão estão no CHANGELOG.md do projeto
+        </footer>
       </Modal>
       {sub === 'hello' && <HelloForm hello={hello} refreshStatus={refreshStatus} onClose={closeSub} notify={notify} />}
       {sub === 'password' && <MasterPasswordForm onClose={closeSub} notify={notify} />}

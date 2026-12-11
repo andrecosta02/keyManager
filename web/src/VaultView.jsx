@@ -216,23 +216,18 @@ export default function VaultView({ hello, refreshStatus }) {
     <div className={`layout${collapsed ? ' collapsed' : ''}`} style={{ '--sidebar': `${sidebarWidth}px` }}>
       {collapsed ? (
         <aside className="rail">
-          <button className="icon-button" onClick={() => setCollapsed(false)} title="Expandir menu (Alt+M)" aria-label="Expandir menu">
-            <PanelIcon />
-          </button>
           <img src="/favicon.svg" alt="KeyManager" width="28" height="28" />
           <div className="spacer" />
           <button onClick={() => setModal({ type: 'import' })} title="Importar" aria-label="Importar">📥</button>
           <button onClick={() => setModal({ type: 'settings' })} title="Configurações" aria-label="Configurações">⚙</button>
           <button onClick={lock} title="Bloquear (Alt+B)" aria-label="Bloquear">🔒</button>
+          <button className="collapse-button" onClick={() => setCollapsed(false)} title="Expandir menu (Alt+M)" aria-label="Expandir menu">
+            <PanelIcon />
+          </button>
         </aside>
       ) : (
       <aside>
-        <div className="aside-header">
-          <h1><img src="/favicon.svg" alt="" width="24" height="24" /> KeyManager</h1>
-          <button className="icon-button" onClick={() => setCollapsed(true)} title="Recolher menu (Alt+M)" aria-label="Recolher menu">
-            <PanelIcon />
-          </button>
-        </div>
+        <h1><img src="/favicon.svg" alt="" width="24" height="24" /> KeyManager</h1>
         <nav>
           <button className={!current && !onlyAlerts ? 'active' : ''} onClick={() => select(null)}>Todas as senhas</button>
           {groups.map((g) => (
@@ -256,6 +251,9 @@ export default function VaultView({ hello, refreshStatus }) {
         <button onClick={() => setModal({ type: 'import' })}>Importar</button>
         <button onClick={() => setModal({ type: 'settings' })}>⚙ Configurações</button>
         <button onClick={lock} title="Alt+B">🔒 Bloquear</button>
+        <button className="collapse-button" onClick={() => setCollapsed(true)} title="Recolher menu (Alt+M)">
+          <PanelIcon /> Recolher menu
+        </button>
         <div className="resizer" role="separator" aria-orientation="vertical" aria-label="Largura do menu"
           aria-valuemin={SIDEBAR.min} aria-valuemax={SIDEBAR.max} aria-valuenow={sidebarWidth} tabIndex={0}
           title="Arraste para ajustar a largura (duplo clique volta ao padrão)"
