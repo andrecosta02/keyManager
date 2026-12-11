@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, post, setOnVerify, verified } from './api.js';
 import { EntryForm, GroupForm, HistoryForm, ImportForm, SettingsForm, VerifyForm } from './forms.jsx';
 import { EyeButton, PanelIcon, Segmented, useLocalState } from './ui.jsx';
+import Tour from './Tour.jsx';
+import { TOUR_STEPS } from './tutorial.js';
 
 const SIDEBAR = { min: 200, max: 480, initial: 260 };
 const clamp = (n) => Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, Math.round(n)));
@@ -21,7 +23,7 @@ const hasAlert = (e) => Boolean(e.alerts?.reusedWith || e.alerts?.ageDays || e.a
 const normalize = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
-function Entry({ entry, path, onEdit, onHistory, onDelete, notify }) {
+function Entry({ entry, path, onEdit, onHistory, onDelete, notify, tourTarget }) {
   const [revealed, setRevealed] = useState(null);
 
   useEffect(() => {
@@ -45,7 +47,7 @@ function Entry({ entry, path, onEdit, onHistory, onDelete, notify }) {
   });
 
   return (
-    <li className="entry">
+    <li className="entry" data-tour={tourTarget ? 'entry' : undefined}>
       <div className="entry-info">
         <strong>{entry.description}</strong>
         {path && <span className="muted">{path}</span>}
@@ -150,6 +152,32 @@ export default function VaultView({ hello, refreshStatus }) {
   const lock = () => post('/lock').then(refreshStatus).catch((e) => notify(e.message));
   const newEntry = () => setModal({ type: 'entry', entry: { groupId: selected, description: '', username: '', url: '', notes: '' } });
 
+  // Tutorial: abre sozinho no primeiro acesso e pelo botão em Configurações.
+  const [tour, setTour] = useState(null); // passos do tour aberto, ou null
+  const autoStarted = useRef(false);
+  const startTour = useCallback(() => {
+    setModal(null);
+    setCollapsed(false);
+    setQuery('');
+    setOnlyAlerts(false);
+    // Espera a tela se ajustar (menu expandido, janelas fechadas) antes de ver quais passos opcionais existem.
+    setTimeout(() => setTour(TOUR_STEPS.filter((s) => !s.optional || document.querySelector(`[data-tour="${s.target}"]`))), 60);
+  }, [setCollapsed]);
+  const tourStep = useCallback((step) => setModal(step.modal ? { type: step.modal } : null), []);
+  const endTour = () => {
+    setTour(null);
+    setModal(null);
+    if (!data.settings.tutorialDone) {
+      api('/settings', { method: 'PUT', body: { tutorialDone: true } }).then(load).catch((e) => notify(e.message));
+    }
+  };
+  useEffect(() => {
+    if (data.settings.tutorialDone === false && !autoStarted.current) {
+      autoStarted.current = true;
+      startTour();
+    }
+  }, [data.settings.tutorialDone, startTour]);
+
   // Atalhos: Ctrl+K (ou /) busca, Alt+N nova senha, Alt+B bloqueia, Alt+M menu.
   // O Esc é tratado por cada janela. (O Chrome não deixa sites usarem Ctrl+N.)
   useEffect(() => {
@@ -228,7 +256,7 @@ export default function VaultView({ hello, refreshStatus }) {
       ) : (
       <aside>
         <h1><img src="/favicon.svg" alt="" width="24" height="24" /> KeyManager</h1>
-        <nav>
+        <nav data-tour="groups">
           <button className={!current && !onlyAlerts ? 'active' : ''} onClick={() => select(null)}>Todas as senhas</button>
           {groups.map((g) => (
             <button key={g.id} style={{ paddingLeft: 12 + g.depth * 18 }}
@@ -238,7 +266,7 @@ export default function VaultView({ hello, refreshStatus }) {
             </button>
           ))}
         </nav>
-        <button onClick={() => setModal({ type: 'group', group: { name: '', parentId: selected } })}>
+        <button data-tour="new-group" onClick={() => setModal({ type: 'group', group: { name: '', parentId: selected } })}>
           + Novo {current ? 'subgrupo' : 'grupo'}
         </button>
         {current && (
@@ -248,10 +276,10 @@ export default function VaultView({ hello, refreshStatus }) {
           </div>
         )}
         <div className="spacer" />
-        <button onClick={() => setModal({ type: 'import' })}>Importar</button>
-        <button onClick={() => setModal({ type: 'settings' })}>⚙ Configurações</button>
-        <button onClick={lock} title="Alt+B">🔒 Bloquear</button>
-        <button className="collapse-button" onClick={() => setCollapsed(true)} title="Recolher menu (Alt+M)">
+        <button data-tour="import" onClick={() => setModal({ type: 'import' })}>Importar</button>
+        <button data-tour="settings" onClick={() => setModal({ type: 'settings' })}>⚙ Configurações</button>
+        <button data-tour="lock" onClick={lock} title="Alt+B">🔒 Bloquear</button>
+        <button data-tour="collapse" className="collapse-button" onClick={() => setCollapsed(true)} title="Recolher menu (Alt+M)">
           <PanelIcon /> Recolher menu
         </button>
         <div className="resizer" role="separator" aria-orientation="vertical" aria-label="Largura do menu"
@@ -262,12 +290,12 @@ export default function VaultView({ hello, refreshStatus }) {
       )}
       <main>
         <header>
-          <input ref={searchRef} type="search" placeholder="Buscar em todo o cofre… (Ctrl+K)" value={query}
+          <input data-tour="search" ref={searchRef} type="search" placeholder="Buscar em todo o cofre… (Ctrl+K)" value={query}
             onChange={(e) => { setQuery(e.target.value); setOnlyAlerts(false); }} />
-          <button className="primary" onClick={newEntry} title="Alt+N">+ Nova senha</button>
+          <button data-tour="new-entry" className="primary" onClick={newEntry} title="Alt+N">+ Nova senha</button>
         </header>
         {summary && (
-          <div className="alert-banner" role="status">
+          <div data-tour="alerts" className="alert-banner" role="status">
             <span>⚠ {summary}</span>
             <button onClick={() => { setOnlyAlerts(!onlyAlerts); setQuery(''); }}>{onlyAlerts ? 'Ver todas' : 'Ver quais'}</button>
           </div>
@@ -277,7 +305,7 @@ export default function VaultView({ hello, refreshStatus }) {
             {onlyAlerts ? 'Senhas com alerta' : q ? 'Resultado da busca' : current ? current.path : 'Todas as senhas'}
             <span className="muted count">{entries.length}</span>
           </h2>
-          <div className="view-controls">
+          <div data-tour="view" className="view-controls">
             {view === 'grid' && (
               <Segmented label="Colunas" value={columns} onChange={setColumns}
                 options={[[2, '2', '2 colunas'], [3, '3', '3 colunas'], [4, '4', '4 colunas']]} />
@@ -288,8 +316,8 @@ export default function VaultView({ hello, refreshStatus }) {
         </div>
         {entries.length === 0 && <p className="muted">Nenhuma senha aqui ainda.</p>}
         <ul className={`entries${view === 'grid' ? ' grid' : ''}`} data-cols={columns}>
-          {entries.map((e) => (
-            <Entry key={e.id} entry={e} notify={notify}
+          {entries.map((e, i) => (
+            <Entry key={e.id} entry={e} notify={notify} tourTarget={i === 0}
               path={groups.find((g) => g.id === e.groupId)?.path}
               onEdit={() => setModal({ type: 'entry', entry: e })}
               onHistory={() => setModal({ type: 'history', entry: e })}
@@ -305,10 +333,11 @@ export default function VaultView({ hello, refreshStatus }) {
           onSaved={(n) => { saved(); notify(`${n} senha(s) importada(s)`); }} />
       )}
       {modal?.type === 'settings' && (
-        <SettingsForm hello={hello} settings={data.settings} onSettingsSaved={load}
+        <SettingsForm hello={hello} settings={data.settings} onSettingsSaved={load} onTutorial={startTour}
           refreshStatus={refreshStatus} onClose={close} notify={notify} />
       )}
       {verifyPrompt && <VerifyForm hello={hello} onDone={() => finishVerify(true)} onCancel={() => finishVerify(false)} />}
+      {tour && <Tour steps={tour} onStep={tourStep} onClose={endTour} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

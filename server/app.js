@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 const HISTORY_KEPT = 10;
 const DEFAULT_SETTINGS = {
   reuseAlert: true, ageAlert: true, weakAlert: true, maxAgeDays: 365,
-  lockOnWindowsLock: true, idleMinutes: 5, confirmCopy: false,
+  lockOnWindowsLock: true, idleMinutes: 5, confirmCopy: false, tutorialDone: false,
 };
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -200,6 +200,7 @@ export function createApp({ dataDir, port, webDir }) {
         maxAgeDays: between(merged.maxAgeDays, 30, 3650, 'O prazo de senha antiga deve ficar entre 30 e 3650 dias'),
         lockOnWindowsLock: Boolean(merged.lockOnWindowsLock),
         confirmCopy: Boolean(merged.confirmCopy),
+        tutorialDone: Boolean(merged.tutorialDone),
         idleMinutes: between(merged.idleMinutes, 1, 60, 'O tempo de bloqueio deve ficar entre 1 e 60 minutos'),
       };
       return data.settings;

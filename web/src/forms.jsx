@@ -313,7 +313,7 @@ function MasterPasswordForm({ onClose, notify }) {
   );
 }
 
-export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, onClose, notify }) {
+export function SettingsForm({ hello, settings, onSettingsSaved, onTutorial, refreshStatus, onClose, notify }) {
   const [prefs, setPrefs] = useState(settings);
   const [sub, setSub] = useState(null); // janela aberta por cima: 'hello' ou 'password'
   const check = (key) => ({ checked: prefs[key], onChange: (e) => setPrefs({ ...prefs, [key]: e.target.checked }) });
@@ -332,9 +332,13 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
     onClose();
   };
   const closeSub = () => setSub(null);
+  const startTutorial = () => {
+    if (dirty && !window.confirm('Há alterações não salvas. Abrir o tutorial mesmo assim?')) return;
+    onTutorial();
+  };
 
   const saveButton = (
-    <button className="primary" form="settings-form" disabled={!dirty || save.busy} title={dirty ? 'Salvar alterações' : 'Nada para salvar'}>
+    <button data-tour="save-settings" className="primary" form="settings-form" disabled={!dirty || save.busy} title={dirty ? 'Salvar alterações' : 'Nada para salvar'}>
       {save.busy ? 'Salvando…' : 'Salvar'}
     </button>
   );
@@ -361,10 +365,15 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
                   <li><kbd>Esc</kbd> fechar janela</li>
                 </ul>
               </section>
+
+              <section data-tour="settings-help">
+                <h4>Ajuda</h4>
+                <button type="button" onClick={startTutorial}>▶ Ver tutorial</button>
+              </section>
             </div>
 
             <div className="settings-column">
-              <section>
+              <section data-tour="settings-security">
                 <h4>Segurança</h4>
                 <label className="check">
                   <input type="checkbox" {...check('lockOnWindowsLock')} />
@@ -379,7 +388,7 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
                 </label>
               </section>
 
-              <section>
+              <section data-tour="settings-access">
                 <h4>Acesso</h4>
                 <div className="setting-row">
                   <span>
@@ -399,7 +408,7 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
             </div>
 
             <div className="settings-column">
-              <section>
+              <section data-tour="settings-alerts">
                 <h4>Alertas</h4>
                 <label className="check">
                   <input type="checkbox" {...check('reuseAlert')} />

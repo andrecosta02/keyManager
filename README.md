@@ -43,6 +43,7 @@ e tudo organizado em grupos.
 | 🚀 **Inicia com o Windows** | Sobe sozinho, sem janela, sempre que você entra no Windows. |
 | ⌨️ **Atalhos** | `Ctrl+K` busca, `Alt+N` nova senha, `Alt+B` bloqueia, `Alt+M` recolhe o menu, `Esc` fecha janelas. |
 | 🌗 **Tema claro e escuro** | Escolha em **⚙ Configurações → Aparência**, ou deixe no automático para seguir o Windows. |
+| 🎓 **Tutorial** | Tour guiado pelas funções, com Voltar, Próximo e Encerrar. Abre sozinho no primeiro acesso e em **⚙ Configurações → Ajuda → Ver tutorial**. |
 | 📴 **100% local** | Nenhuma comunicação com a internet: nem login, nem análise de senhas, nem telemetria. |
 
 ## 📸 Telas
@@ -59,6 +60,10 @@ e tudo organizado em grupos.
   <tr>
     <td><img src="docs/screenshots/historico.png" alt="Senhas anteriores" /><p align="center"><b>Senhas anteriores</b> de cada item</p></td>
     <td><img src="docs/screenshots/tema-claro.png" alt="Tema claro" /><p align="center"><b>Tema claro</b></p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/tutorial-grupos.png" alt="Tutorial" /><p align="center"><b>Tutorial</b> destacando cada parte da tela</p></td>
+    <td><img src="docs/screenshots/tutorial-configuracoes.png" alt="Tutorial nas configurações" /><p align="center"><b>Tutorial</b> passando pelas Configurações</p></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/grade.png" alt="Grade" /><p align="center"><b>Grade</b> com 2, 3 ou 4 colunas</p></td>
@@ -114,14 +119,15 @@ O passo 4 cria a tarefa **`.KeyManager`** no Agendador de Tarefas do Windows. O 
 
 1. **Crie a senha mestra.** Mínimo de 12 caracteres; uma frase longa, como `cafe com pao de queijo na varanda`, é forte e fácil de lembrar.
    > ⚠️ **Não existe recuperação.** Se você esquecer a senha mestra, o cofre não pode ser aberto, por ninguém.
-2. **Ative o Windows Hello** em **⚙ Configurações → Windows Hello → Ativar**.
-3. **Traga suas senhas** em **Importar**, colando uma por linha:
+2. **Siga o tutorial**, que abre sozinho logo depois de criar o cofre. Dá para rever a qualquer momento em **⚙ Configurações → Ajuda → Ver tutorial**.
+3. **Ative o Windows Hello** em **⚙ Configurações → Acesso → Windows Hello → Ativar**.
+4. **Traga suas senhas** em **Importar**, colando uma por linha:
    ```text
    Gmail;meu.email@gmail.com;minhaSenha123
    Banco;agência 0001 conta 12345-6;outraSenha!
    ```
    Depois de conferir, **apague o arquivo antigo** do bloco de notas.
-4. Se o navegador oferecer **salvar a senha mestra**, recuse.
+5. Se o navegador oferecer **salvar a senha mestra**, recuse.
 
 ## 🛠️ Comandos
 

@@ -5,6 +5,19 @@ Todas as mudanças relevantes do KeyManager ficam registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.6.0] - 2026-12-11
+
+### Adicionado
+- **Tutorial (tour guiado)** com 18 passos. Cada passo destaca uma parte da tela e mostra um balão
+  explicativo: cadastro de senhas, grupos, uso das senhas, busca, alertas, lista/grade, importação,
+  Configurações (segurança, Windows Hello, senha mestra, alertas, backup, salvar), bloqueio e menu lateral.
+  - Controles **Voltar**, **Próximo** e **Encerrar**, com barra de progresso ("Passo X de 18").
+    No teclado: setas ← → e `Esc`.
+  - Abre **sozinho no primeiro acesso** e pode ser revisto em **Configurações → Ajuda → Ver tutorial**.
+  - Passos de itens que ainda não existem (por exemplo, sem senhas cadastradas) são pulados.
+  - Enquanto o tutorial está aberto, os atalhos de teclado ficam pausados.
+- Os passos ficam em `web/src/tutorial.js`, para serem atualizados a cada nova funcionalidade.
+
 ## [1.5.0] - 2026-12-11
 
 ### Alterado
@@ -95,6 +108,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Corrigido
 - O menu lateral fica fixo na tela; com muitas senhas, os botões de Configurações e Bloquear sumiam ao rolar.
 
+[1.6.0]: https://github.com/andrecosta02/keyManager/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/andrecosta02/keyManager/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/andrecosta02/keyManager/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/andrecosta02/keyManager/compare/v1.2.0...v1.3.0

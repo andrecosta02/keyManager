@@ -160,6 +160,12 @@ test('bloqueio junto com o Windows respeita a configuração', async () => {
   assert.equal((await call('POST', '/api/login', { password: master })).status, 200);
 });
 
+test('tutorial: não visto por padrão e marcado como visto', async () => {
+  assert.equal((await call('GET', '/api/vault')).body.settings.tutorialDone, false);
+  await call('PUT', '/api/settings', { tutorialDone: true });
+  assert.equal((await call('GET', '/api/vault')).body.settings.tutorialDone, true);
+});
+
 test('bloqueio, login e limite de tentativas', async () => {
   await call('POST', '/api/lock', {});
   assert.equal((await call('GET', '/api/vault')).status, 401);
