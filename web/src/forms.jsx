@@ -1,0 +1,213 @@
+import React, { useState } from 'react';
+import { api, post, helloRegister } from './api.js';
+
+function Modal({ title, onClose, children }) {
+  return (
+    <div className="backdrop" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <div className="card modal" role="dialog" aria-label={title}>
+        <header><h3>{title}</h3><button type="button" onClick={onClose} aria-label="Fechar">✕</button></header>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// Envia o formulário e mostra o erro do servidor, se houver.
+function useSubmit(action) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await action(e);
+    } catch (err) {
+      setError(err.name === 'NotAllowedError' ? 'Windows Hello cancelado' : err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { submit, busy, error: error && <p className="error" role="alert">{error}</p> };
+}
+
+const GroupSelect = ({ groups, value, onChange, empty }) => (
+  <select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
+    <option value="">{empty}</option>
+    {groups.map((g) => <option key={g.id} value={g.id}>{g.path}</option>)}
+  </select>
+);
+
+// Sorteio uniforme com o gerador criptográfico do navegador, garantindo um de cada tipo.
+function generatePassword(length = 20) {
+  const sets = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%&*-_=+?'];
+  const all = sets.join('');
+  const below = (n) => {
+    const buf = new Uint32Array(1);
+    const limit = 2 ** 32 - (2 ** 32 % n);
+    do crypto.getRandomValues(buf); while (buf[0] >= limit);
+    return buf[0] % n;
+  };
+  for (;;) {
+    const result = Array.from({ length }, () => all[below(all.length)]).join('');
+    if (sets.every((s) => [...result].some((c) => s.includes(c)))) return result;
+  }
+}
+
+export function EntryForm({ entry, groups, onClose, onSaved }) {
+  const [form, setForm] = useState({ ...entry, password: '' });
+  const [show, setShow] = useState(false);
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const { submit, busy, error } = useSubmit(async () => {
+    await api(entry.id ? `/entries/${entry.id}` : '/entries', { method: entry.id ? 'PUT' : 'POST', body: form });
+    onSaved();
+  });
+
+  return (
+    <Modal title={entry.id ? 'Editar senha' : 'Nova senha'} onClose={onClose}>
+      <form onSubmit={submit}>
+        <label>Descrição<input value={form.description} onChange={set('description')} required autoFocus /></label>
+        <label>Usuário<input value={form.username} onChange={set('username')} autoComplete="off" /></label>
+        <label>Senha{entry.id && ' (deixe em branco para manter a atual)'}
+          <input type={show ? 'text' : 'password'} value={form.password} onChange={set('password')}
+            required={!entry.id} autoComplete="new-password" />
+        </label>
+        <div className="row">
+          <button type="button" onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Mostrar'}</button>
+          <button type="button" onClick={() => { setForm({ ...form, password: generatePassword() }); setShow(true); }}>
+            Gerar senha forte
+          </button>
+        </div>
+        <label>Grupo
+          <GroupSelect groups={groups} value={form.groupId} empty="(sem grupo)" onChange={(groupId) => setForm({ ...form, groupId })} />
+        </label>
+        <label>Endereço (opcional)<input value={form.url} onChange={set('url')} placeholder="https://" /></label>
+        <label>Observações (opcional)<textarea rows="3" value={form.notes} onChange={set('notes')} /></label>
+        {error}
+        <button className="primary" disabled={busy}>Salvar</button>
+      </form>
+    </Modal>
+  );
+}
+
+export function GroupForm({ group, groups, onClose, onSaved }) {
+  const [name, setName] = useState(group.name);
+  const [parentId, setParentId] = useState(group.parentId);
+  const { submit, busy, error } = useSubmit(async () => {
+    await api(group.id ? `/groups/${group.id}` : '/groups', { method: group.id ? 'PUT' : 'POST', body: { name, parentId } });
+    onSaved();
+  });
+  // Não oferece o próprio grupo nem seus descendentes como "pai".
+  const self = group.id && groups.find((g) => g.id === group.id);
+  const options = self ? groups.filter((g) => g.id !== self.id && !g.path.startsWith(`${self.path} / `)) : groups;
+
+  return (
+    <Modal title={group.id ? 'Editar grupo' : 'Novo grupo'} onClose={onClose}>
+      <form onSubmit={submit}>
+        <label>Nome<input value={name} onChange={(e) => setName(e.target.value)} required autoFocus maxLength="80" /></label>
+        <label>Dentro de<GroupSelect groups={options} value={parentId} empty="(nível principal)" onChange={setParentId} /></label>
+        {error}
+        <button className="primary" disabled={busy}>Salvar</button>
+      </form>
+    </Modal>
+  );
+}
+
+export function ImportForm({ groupId: initial, groups, onClose, onSaved }) {
+  const [text, setText] = useState('');
+  const [groupId, setGroupId] = useState(initial);
+  const { submit, busy, error } = useSubmit(async () => {
+    const { count } = await post('/import', { text, groupId });
+    onSaved(count);
+  });
+
+  return (
+    <Modal title="Importar do bloco de notas" onClose={onClose}>
+      <form onSubmit={submit}>
+        <p className="muted">Uma senha por linha: <code>descrição;usuário;senha</code></p>
+        <textarea rows="8" value={text} onChange={(e) => setText(e.target.value)} required autoFocus spellCheck="false" />
+        <label>Importar para<GroupSelect groups={groups} value={groupId} empty="(sem grupo)" onChange={setGroupId} /></label>
+        {error}
+        <button className="primary" disabled={busy}>Importar</button>
+      </form>
+    </Modal>
+  );
+}
+
+export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, onClose, notify }) {
+  const [prefs, setPrefs] = useState(settings);
+  const alerts = useSubmit(async () => {
+    await api('/settings', { method: 'PUT', body: { ...prefs, maxAgeDays: Number(prefs.maxAgeDays) } });
+    onSettingsSaved();
+    notify('Alertas atualizados');
+  });
+  const [helloPassword, setHelloPassword] = useState('');
+  const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
+  const set = (key) => (e) => setPasswords({ ...passwords, [key]: e.target.value });
+
+  const register = useSubmit(async () => {
+    const mode = await helloRegister(helloPassword);
+    setHelloPassword('');
+    refreshStatus();
+    notify(mode === 'prf' ? 'Windows Hello ativado (chave protegida pela biometria)' : 'Windows Hello ativado (chave protegida pelo Windows)');
+  });
+  const change = useSubmit(async () => {
+    if (passwords.next !== passwords.confirm) throw new Error('As senhas não conferem');
+    await post('/master-password', passwords);
+    setPasswords({ current: '', next: '', confirm: '' });
+    notify('Senha mestra alterada');
+  });
+  const disable = async () => {
+    await api('/hello', { method: 'DELETE' });
+    refreshStatus();
+    notify('Windows Hello desativado');
+  };
+
+  return (
+    <Modal title="Configurações" onClose={onClose}>
+      <h4>Alertas</h4>
+      <form onSubmit={alerts.submit}>
+        <label className="check">
+          <input type="checkbox" checked={prefs.reuseAlert} onChange={(e) => setPrefs({ ...prefs, reuseAlert: e.target.checked })} />
+          Avisar quando a mesma senha for usada em mais de um lugar
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={prefs.ageAlert} onChange={(e) => setPrefs({ ...prefs, ageAlert: e.target.checked })} />
+          Avisar sobre senhas antigas
+        </label>
+        <label>Considerar antiga depois de (dias)
+          <input type="number" min="30" max="3650" required disabled={!prefs.ageAlert} value={prefs.maxAgeDays}
+            onChange={(e) => setPrefs({ ...prefs, maxAgeDays: e.target.value })} />
+        </label>
+        {alerts.error}
+        <button disabled={alerts.busy}>Salvar alertas</button>
+      </form>
+
+      <h4>Windows Hello</h4>
+      <p className="muted">{hello ? 'Ativado neste computador.' : 'Entre com a digital em vez da senha mestra.'}</p>
+      <form onSubmit={register.submit}>
+        <label>Confirme a senha mestra
+          <input type="password" value={helloPassword} onChange={(e) => setHelloPassword(e.target.value)} required />
+        </label>
+        {register.error}
+        <div className="row">
+          <button className="primary" disabled={register.busy}>{hello ? 'Cadastrar novamente' : 'Ativar'}</button>
+          {hello && <button type="button" className="danger" onClick={() => disable().catch((e) => notify(e.message))}>Desativar</button>}
+        </div>
+      </form>
+
+      <h4>Trocar senha mestra</h4>
+      <form onSubmit={change.submit}>
+        <label>Atual<input type="password" value={passwords.current} onChange={set('current')} required /></label>
+        <label>Nova (mínimo 12)<input type="password" value={passwords.next} onChange={set('next')} required minLength="12" /></label>
+        <label>Repita a nova<input type="password" value={passwords.confirm} onChange={set('confirm')} required /></label>
+        {change.error}
+        <button disabled={change.busy}>Alterar</button>
+      </form>
+
+      <h4>Backup</h4>
+      <p className="muted">Arquivo criptografado; abre com a senha mestra atual. Guarde fora deste notebook.</p>
+      <a className="button" href="/api/export" download>Baixar backup</a>
+    </Modal>
+  );
+}
