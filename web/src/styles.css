@@ -77,6 +77,15 @@ main > header input { flex: 1; min-width: 0; }
 .backdrop { position: fixed; inset: 0; background: #0008; display: grid; place-items: center; padding: 16px; }
 .modal { width: min(460px, 100%); max-height: 92vh; overflow-y: auto; }
 .modal header { display: flex; justify-content: space-between; align-items: center; }
+.modal.wide { width: min(900px, 100%); padding: 20px 24px; }
+.settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; border-top: 1px solid var(--line); }
+.settings-column, .settings-column section { display: flex; flex-direction: column; gap: 8px; }
+.settings-column section + section h4 { margin-top: 8px; }
+.settings-column > section:first-child h4 { border-top: 0; }
+@media (max-width: 760px) {
+  .settings-grid { grid-template-columns: 1fr; }
+  .settings-column + .settings-column > section:first-child h4 { border-top: 1px solid var(--line); }
+}
 .toast { position: fixed; bottom: 20px; right: 20px; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px; max-width: 80vw; }
 
 @media (max-width: 700px) {

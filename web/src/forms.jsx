@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { api, post, helloRegister } from './api.js';
 import { getTheme, setTheme } from './theme.js';
 
@@ -19,10 +19,17 @@ function ThemePicker() {
   );
 }
 
-function Modal({ title, onClose, children }) {
+function Modal({ title, onClose, wide = false, children }) {
+  // Fecha ao clicar fora, mas só se o clique começou fora: arrastar uma seleção
+  // de texto de dentro do modal até o fundo não deve fechá-lo.
+  const pressedOutside = useRef(false);
+  const isBackdrop = (e) => e.target === e.currentTarget;
+
   return (
-    <div className="backdrop" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-      <div className="card modal" role="dialog" aria-label={title}>
+    <div className="backdrop" onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      onMouseDown={(e) => { pressedOutside.current = isBackdrop(e); }}
+      onClick={(e) => { if (pressedOutside.current && isBackdrop(e)) onClose(); }}>
+      <div className={`card modal${wide ? ' wide' : ''}`} role="dialog" aria-label={title}>
         <header><h3>{title}</h3><button type="button" onClick={onClose} aria-label="Fechar">✕</button></header>
         {children}
       </div>
@@ -182,54 +189,70 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
   };
 
   return (
-    <Modal title="Configurações" onClose={onClose}>
-      <h4>Aparência</h4>
-      <ThemePicker />
-      <p className="muted">Automático segue o tema do Windows.</p>
+    <Modal title="Configurações" onClose={onClose} wide>
+      <div className="settings-grid">
+        <div className="settings-column">
+          <section>
+            <h4>Aparência</h4>
+            <ThemePicker />
+            <p className="muted">Automático segue o tema do Windows.</p>
+          </section>
 
-      <h4>Alertas</h4>
-      <form onSubmit={alerts.submit}>
-        <label className="check">
-          <input type="checkbox" checked={prefs.reuseAlert} onChange={(e) => setPrefs({ ...prefs, reuseAlert: e.target.checked })} />
-          Avisar quando a mesma senha for usada em mais de um lugar
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={prefs.ageAlert} onChange={(e) => setPrefs({ ...prefs, ageAlert: e.target.checked })} />
-          Avisar sobre senhas antigas
-        </label>
-        <label>Considerar antiga depois de (dias)
-          <input type="number" min="30" max="3650" required disabled={!prefs.ageAlert} value={prefs.maxAgeDays}
-            onChange={(e) => setPrefs({ ...prefs, maxAgeDays: e.target.value })} />
-        </label>
-        {alerts.error}
-        <button disabled={alerts.busy}>Salvar alertas</button>
-      </form>
+          <section>
+            <h4>Alertas</h4>
+            <form onSubmit={alerts.submit}>
+              <label className="check">
+                <input type="checkbox" checked={prefs.reuseAlert} onChange={(e) => setPrefs({ ...prefs, reuseAlert: e.target.checked })} />
+                Avisar quando a mesma senha for usada em mais de um lugar
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={prefs.ageAlert} onChange={(e) => setPrefs({ ...prefs, ageAlert: e.target.checked })} />
+                Avisar sobre senhas antigas
+              </label>
+              <label>Considerar antiga depois de (dias)
+                <input type="number" min="30" max="3650" required disabled={!prefs.ageAlert} value={prefs.maxAgeDays}
+                  onChange={(e) => setPrefs({ ...prefs, maxAgeDays: e.target.value })} />
+              </label>
+              {alerts.error}
+              <button disabled={alerts.busy}>Salvar alertas</button>
+            </form>
+          </section>
 
-      <h4>Windows Hello</h4>
-      <p className="muted">{hello ? 'Ativado neste computador.' : 'Entre com a digital em vez da senha mestra.'}</p>
-      <form onSubmit={register.submit}>
-        <label>Confirme a senha mestra
-          <input type="password" value={helloPassword} onChange={(e) => setHelloPassword(e.target.value)} required />
-        </label>
-        {register.error}
-        <div className="row">
-          <button className="primary" disabled={register.busy}>{hello ? 'Cadastrar novamente' : 'Ativar'}</button>
-          {hello && <button type="button" className="danger" onClick={() => disable().catch((e) => notify(e.message))}>Desativar</button>}
+          <section>
+            <h4>Backup</h4>
+            <p className="muted">Arquivo criptografado; abre com a senha mestra atual. Guarde fora deste notebook.</p>
+            <a className="button" href="/api/export" download>Baixar backup</a>
+          </section>
         </div>
-      </form>
 
-      <h4>Trocar senha mestra</h4>
-      <form onSubmit={change.submit}>
-        <label>Atual<input type="password" value={passwords.current} onChange={set('current')} required /></label>
-        <label>Nova (mínimo 12)<input type="password" value={passwords.next} onChange={set('next')} required minLength="12" /></label>
-        <label>Repita a nova<input type="password" value={passwords.confirm} onChange={set('confirm')} required /></label>
-        {change.error}
-        <button disabled={change.busy}>Alterar</button>
-      </form>
+        <div className="settings-column">
+          <section>
+            <h4>Windows Hello</h4>
+            <p className="muted">{hello ? 'Ativado neste computador.' : 'Entre com a digital em vez da senha mestra.'}</p>
+            <form onSubmit={register.submit}>
+              <label>Confirme a senha mestra
+                <input type="password" value={helloPassword} onChange={(e) => setHelloPassword(e.target.value)} required />
+              </label>
+              {register.error}
+              <div className="row">
+                <button className="primary" disabled={register.busy}>{hello ? 'Cadastrar novamente' : 'Ativar'}</button>
+                {hello && <button type="button" className="danger" onClick={() => disable().catch((e) => notify(e.message))}>Desativar</button>}
+              </div>
+            </form>
+          </section>
 
-      <h4>Backup</h4>
-      <p className="muted">Arquivo criptografado; abre com a senha mestra atual. Guarde fora deste notebook.</p>
-      <a className="button" href="/api/export" download>Baixar backup</a>
+          <section>
+            <h4>Trocar senha mestra</h4>
+            <form onSubmit={change.submit}>
+              <label>Atual<input type="password" value={passwords.current} onChange={set('current')} required /></label>
+              <label>Nova (mínimo 12)<input type="password" value={passwords.next} onChange={set('next')} required minLength="12" /></label>
+              <label>Repita a nova<input type="password" value={passwords.confirm} onChange={set('confirm')} required /></label>
+              {change.error}
+              <button disabled={change.busy}>Alterar</button>
+            </form>
+          </section>
+        </div>
+      </div>
     </Modal>
   );
 }
