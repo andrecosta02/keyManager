@@ -89,25 +89,31 @@ export function EntryForm({ entry, groups, onClose, onSaved }) {
   });
 
   return (
-    <Modal title={entry.id ? 'Editar senha' : 'Nova senha'} onClose={onClose}>
+    <Modal title={entry.id ? 'Editar senha' : 'Nova senha'} onClose={onClose} wide>
       <form onSubmit={submit}>
-        <label>Descrição<input value={form.description} onChange={set('description')} required autoFocus /></label>
-        <label>Usuário<input value={form.username} onChange={set('username')} autoComplete="off" /></label>
-        <label>Senha{entry.id && ' (deixe em branco para manter a atual)'}
-          <input type={show ? 'text' : 'password'} value={form.password} onChange={set('password')}
-            required={!entry.id} autoComplete="new-password" />
-        </label>
-        <div className="row">
-          <button type="button" onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Mostrar'}</button>
-          <button type="button" onClick={() => { setForm({ ...form, password: generatePassword() }); setShow(true); }}>
-            Gerar senha forte
-          </button>
+        <div className="form-grid">
+          <div className="form-column">
+            <label>Descrição<input value={form.description} onChange={set('description')} required autoFocus /></label>
+            <label>Usuário<input value={form.username} onChange={set('username')} autoComplete="off" /></label>
+            <label>Senha{entry.id && ' (deixe em branco para manter a atual)'}
+              <input type={show ? 'text' : 'password'} value={form.password} onChange={set('password')}
+                required={!entry.id} autoComplete="new-password" />
+            </label>
+            <div className="row">
+              <button type="button" onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Mostrar'}</button>
+              <button type="button" onClick={() => { setForm({ ...form, password: generatePassword() }); setShow(true); }}>
+                Gerar senha forte
+              </button>
+            </div>
+          </div>
+          <div className="form-column">
+            <label>Grupo
+              <GroupSelect groups={groups} value={form.groupId} empty="(sem grupo)" onChange={(groupId) => setForm({ ...form, groupId })} />
+            </label>
+            <label>Endereço (opcional)<input value={form.url} onChange={set('url')} placeholder="https://" /></label>
+            <label className="grow">Observações (opcional)<textarea rows="3" value={form.notes} onChange={set('notes')} /></label>
+          </div>
         </div>
-        <label>Grupo
-          <GroupSelect groups={groups} value={form.groupId} empty="(sem grupo)" onChange={(groupId) => setForm({ ...form, groupId })} />
-        </label>
-        <label>Endereço (opcional)<input value={form.url} onChange={set('url')} placeholder="https://" /></label>
-        <label>Observações (opcional)<textarea rows="3" value={form.notes} onChange={set('notes')} /></label>
         {error}
         <button className="primary" disabled={busy}>Salvar</button>
       </form>

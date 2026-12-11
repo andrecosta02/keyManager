@@ -82,7 +82,12 @@ main > header input { flex: 1; min-width: 0; }
 .settings-column, .settings-column section { display: flex; flex-direction: column; gap: 8px; }
 .settings-column section + section h4 { margin-top: 8px; }
 .settings-column > section:first-child h4 { border-top: 0; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; }
+.form-column { display: flex; flex-direction: column; gap: 12px; }
+.form-column .grow { flex: 1; }
+.form-column .grow textarea { flex: 1; resize: vertical; }
 @media (max-width: 760px) {
+  .form-grid { grid-template-columns: 1fr; }
   .settings-grid { grid-template-columns: 1fr; }
   .settings-column + .settings-column > section:first-child h4 { border-top: 1px solid var(--line); }
 }
