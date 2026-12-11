@@ -4,9 +4,20 @@
   color-scheme: light dark;
   font-family: 'Segoe UI', system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #12151b; --panel: #1b2029; --text: #e6e8ec; --muted: #98a2b3; --line: #303744; --accent: #5b8cff; --danger: #ff7b72; --warn: #fec84b; --warn-bg: #3d2e0a; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] {
+  --bg: #12151b; --panel: #1b2029; --text: #e6e8ec; --muted: #98a2b3; --line: #303744; --accent: #5b8cff; --danger: #ff7b72; --warn: #fec84b; --warn-bg: #3d2e0a;
+  color-scheme: dark;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #12151b; --panel: #1b2029; --text: #e6e8ec; --muted: #98a2b3; --line: #303744; --accent: #5b8cff; --danger: #ff7b72; --warn: #fec84b; --warn-bg: #3d2e0a; }
+}
+.segmented { display: flex; gap: 0; }
+.segmented button { flex: 1; border-radius: 0; }
+.segmented button:first-child { border-radius: 6px 0 0 6px; }
+.segmented button:last-child { border-radius: 0 6px 6px 0; }
+.segmented button + button { border-left-width: 0; }
+.segmented button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 h1 { font-size: 1.25rem; margin: 0 0 8px; display: flex; align-items: center; justify-content: center; gap: 8px; }

@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { api, setOnLocked } from './api.js';
 import Login from './Login.jsx';
 import VaultView from './VaultView.jsx';
+import { applyTheme } from './theme.js';
 import './styles.css';
+
+applyTheme();
 
 function App() {
   const [status, setStatus] = useState(null);

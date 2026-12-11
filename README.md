@@ -36,7 +36,7 @@ e tudo organizado em grupos.
 | 💾 **Backup** | Cópia automática diária, mais um botão para baixar o cofre criptografado. |
 | 🔒 **Bloqueio automático** | Fecha o cofre após 5 minutos sem uso. |
 | 🚀 **Inicia com o Windows** | Sobe sozinho, sem janela, sempre que você entra no Windows. |
-| 🌗 **Tema claro e escuro** | Segue o tema do Windows. |
+| 🌗 **Tema claro e escuro** | Escolha em **⚙ Configurações → Aparência**, ou deixe no automático para seguir o Windows. |
 
 ## 📸 Telas
 
@@ -50,7 +50,7 @@ e tudo organizado em grupos.
     <td><img src="docs/screenshots/nova-senha.png" alt="Nova senha" /><p align="center"><b>Nova senha</b> com o gerador</p></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/configuracoes.png" alt="Configurações" /><p align="center"><b>Configurações</b>: alertas, Windows Hello, senha mestra e backup</p></td>
+    <td><img src="docs/screenshots/configuracoes.png" alt="Configurações" /><p align="center"><b>Configurações</b>: aparência, alertas, Windows Hello, senha mestra e backup</p></td>
     <td><img src="docs/screenshots/tema-claro.png" alt="Tema claro" /><p align="center"><b>Tema claro</b></p></td>
   </tr>
 </table>

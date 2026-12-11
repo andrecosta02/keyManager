@@ -1,5 +1,23 @@
 import React, { useState } from 'react';
 import { api, post, helloRegister } from './api.js';
+import { getTheme, setTheme } from './theme.js';
+
+const THEMES = [['auto', '🖥 Automático'], ['light', '☀️ Claro'], ['dark', '🌙 Escuro']];
+
+function ThemePicker() {
+  const [theme, setCurrent] = useState(getTheme);
+  return (
+    <div className="segmented" role="radiogroup" aria-label="Tema">
+      {THEMES.map(([value, label]) => (
+        <button key={value} type="button" role="radio" aria-checked={theme === value}
+          className={theme === value ? 'active' : ''}
+          onClick={() => { setTheme(value); setCurrent(value); }}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function Modal({ title, onClose, children }) {
   return (
@@ -165,6 +183,10 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
 
   return (
     <Modal title="Configurações" onClose={onClose}>
+      <h4>Aparência</h4>
+      <ThemePicker />
+      <p className="muted">Automático segue o tema do Windows.</p>
+
       <h4>Alertas</h4>
       <form onSubmit={alerts.submit}>
         <label className="check">
