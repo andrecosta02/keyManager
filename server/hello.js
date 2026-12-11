@@ -11,7 +11,7 @@ import { dpapiProtect, dpapiUnprotect } from './windows.js';
 
 const RP_ID = 'localhost';
 
-export function helloRoutes({ vault, startSession, origins, requireSession, limiter, wrap }) {
+export function helloRoutes({ vault, startSession, markVerified, origins, requireSession, limiter, wrap }) {
   const router = express.Router();
   const challenges = new Map(); // tipo -> { challenge, expires, ... }
 
@@ -130,6 +130,24 @@ export function helloRoutes({ vault, startSession, origins, requireSession, limi
     }
     vault.write(doc);
     startSession(res, key);
+    res.json({ ok: true });
+  }));
+
+  // Confirma a identidade com o cofre já aberto (antes de ver/copiar senhas).
+  router.post('/verify/options', requireSession, wrap(async (req, res) => {
+    const { hello } = vault.read();
+    if (!hello.length) return res.status(404).json({ error: 'Windows Hello não configurado' });
+    res.json(await authOptions('verify', hello));
+  }));
+
+  router.post('/verify/verify', requireSession, limiter, wrap(async (req, res) => {
+    const { challenge } = take('verify');
+    const doc = vault.read();
+    const credential = doc.hello.find((c) => c.id === req.body.response?.id);
+    if (!credential) return limiter.fail(res, 'Credencial desconhecida');
+    credential.counter = await verifyAssertion(req.body.response, credential, challenge);
+    vault.write(doc);
+    markVerified();
     res.json({ ok: true });
   }));
 

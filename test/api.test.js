@@ -137,6 +137,19 @@ test('troca da senha mestra', async () => {
   assert.equal((await call('POST', '/api/master-password', { current: next, next: master })).status, 200);
 });
 
+test('confirmação de identidade antes de ver ou copiar', async () => {
+  const { id } = (await call('GET', '/api/vault')).body.entries.find((e) => e.description === 'VPN 2');
+  await call('PUT', '/api/settings', { confirmCopy: true });
+  const blocked = await call('POST', `/api/entries/${id}/reveal`, {});
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.body.needsVerify, true);
+  assert.equal((await call('POST', `/api/entries/${id}/history`, {})).status, 403);
+  assert.equal((await call('POST', '/api/verify', { password: 'errada' })).status, 401);
+  assert.equal((await call('POST', '/api/verify', { password: master })).status, 200);
+  assert.equal((await call('POST', `/api/entries/${id}/reveal`, {})).body.password, secret);
+  await call('PUT', '/api/settings', { confirmCopy: false });
+});
+
 test('bloqueio junto com o Windows respeita a configuração', async () => {
   await call('PUT', '/api/settings', { lockOnWindowsLock: false });
   app.locals.onWindowsLock();

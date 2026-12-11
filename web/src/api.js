@@ -12,9 +12,24 @@ export async function api(path, { method = 'GET', body } = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (data.locked) onLocked();
-    throw new Error(data.error || 'Falha na comunicação com o servidor');
+    throw Object.assign(new Error(data.error || 'Falha na comunicação com o servidor'), { needsVerify: data.needsVerify });
   }
   return data;
+}
+
+// Ver/copiar senhas pode exigir confirmar a identidade: pede (pela janela registrada
+// em setOnVerify) e tenta de novo. Se a pessoa cancelar, o erro tem "cancelled".
+let onVerify = () => Promise.reject(new Error('Confirmação indisponível'));
+export const setOnVerify = (fn) => { onVerify = fn; };
+
+export async function verified(action) {
+  try {
+    return await action();
+  } catch (e) {
+    if (!e.needsVerify) throw e;
+    await onVerify();
+    return action();
+  }
 }
 
 export const post = (path, body = {}) => api(path, { method: 'POST', body });
@@ -40,6 +55,11 @@ const assert = async ({ options, prfSalt }) =>
 export async function helloLogin() {
   const { response, prfOutput } = await assert(await post('/hello/auth/options'));
   await post('/hello/auth/verify', { response, prfOutput });
+}
+
+export async function helloVerify() {
+  const { response } = await assert(await post('/hello/verify/options'));
+  await post('/hello/verify/verify', { response });
 }
 
 export async function helloRegister(password) {

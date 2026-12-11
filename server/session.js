@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 
 const COOKIE = 'km_session';
+const VERIFY_MS = 2 * 60_000; // depois de confirmar a identidade, ver/copiar fica liberado por 2 min
 
 export class Session {
   constructor() {
@@ -23,6 +24,14 @@ export class Session {
     if (!this.current) return;
     this.current.idleMs = idleMinutes * 60_000;
     this.current.lockOnWindowsLock = lockOnWindowsLock;
+  }
+
+  verify() {
+    if (this.current) this.current.verifiedUntil = Date.now() + VERIFY_MS;
+  }
+
+  isVerified() {
+    return Boolean(this.current && this.current.verifiedUntil > Date.now());
   }
 
   // Chamado quando o Windows é bloqueado ou entra em suspensão.

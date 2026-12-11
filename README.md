@@ -37,8 +37,11 @@ e tudo organizado em grupos.
 | 📥 **Importação** | Cole as senhas do bloco de notas (`descrição;usuário;senha`) e importe tudo de uma vez. |
 | 💾 **Backup** | Cópia automática diária, mais um botão para baixar o cofre criptografado. |
 | 🔒 **Bloqueio automático** | Fecha o cofre junto com o Windows (Win+L, suspensão) e depois de alguns minutos sem uso (5 por padrão, configurável). |
+| 🛡️ **Confirmar antes de copiar** | Opcional: pede a senha mestra ou o Windows Hello para ver ou copiar senhas, e libera por 2 minutos. |
+| ▦ **Lista ou grade** | Veja as senhas em lista ou em grade de 2, 3 ou 4 colunas. |
+| ↔️ **Menu ajustável** | Recolha o menu lateral (`Alt+M`) ou arraste a divisória para escolher a largura. |
 | 🚀 **Inicia com o Windows** | Sobe sozinho, sem janela, sempre que você entra no Windows. |
-| ⌨️ **Atalhos** | `Ctrl+K` busca, `Alt+N` nova senha, `Alt+B` bloqueia, `Esc` fecha janelas. |
+| ⌨️ **Atalhos** | `Ctrl+K` busca, `Alt+N` nova senha, `Alt+B` bloqueia, `Alt+M` recolhe o menu, `Esc` fecha janelas. |
 | 🌗 **Tema claro e escuro** | Escolha em **⚙ Configurações → Aparência**, ou deixe no automático para seguir o Windows. |
 | 📴 **100% local** | Nenhuma comunicação com a internet: nem login, nem análise de senhas, nem telemetria. |
 
@@ -58,7 +61,15 @@ e tudo organizado em grupos.
     <td><img src="docs/screenshots/tema-claro.png" alt="Tema claro" /><p align="center"><b>Tema claro</b></p></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/screenshots/configuracoes.png" alt="Configurações" /><p align="center"><b>Configurações</b>: aparência, bloqueio, alertas, backup, Windows Hello e senha mestra</p></td>
+    <td><img src="docs/screenshots/grade.png" alt="Grade" /><p align="center"><b>Grade</b> com 2, 3 ou 4 colunas</p></td>
+    <td><img src="docs/screenshots/menu-recolhido.png" alt="Menu recolhido" /><p align="center"><b>Menu recolhido</b> para ganhar espaço</p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/confirmar.png" alt="Confirmar identidade" /><p align="center"><b>Confirmação</b> antes de ver ou copiar (opcional)</p></td>
+    <td><img src="docs/screenshots/trocar-senha.png" alt="Trocar senha mestra" /><p align="center"><b>Troca da senha mestra</b> em janela própria</p></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/configuracoes.png" alt="Configurações" /><p align="center"><b>Configurações</b>: aparência, segurança, acesso, alertas, backup e atalhos</p></td>
   </tr>
 </table>
 
@@ -210,6 +221,11 @@ Serviços rodam isolados da sua área de trabalho e não conseguem usar a área 
 3. Reinicie: `npm run restart`
 4. Verifique se outro programa está usando a porta 4747 (dá para trocar com a variável `KM_PORT`).
 </details>
+
+## 📝 Novidades
+
+O histórico de versões está no [CHANGELOG.md](CHANGELOG.md). A versão instalada aparece em
+**⚙ Configurações → Sobre**.
 
 ## 🗂️ Estrutura do projeto
 

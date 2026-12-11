@@ -50,9 +50,36 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
 .login label { text-align: left; }
 .logo { align-self: center; }
 
-.layout { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+.layout { display: grid; grid-template-columns: var(--sidebar, 260px) minmax(0, 1fr); min-height: 100vh; }
+.layout.collapsed { grid-template-columns: 60px minmax(0, 1fr); }
 aside { background: var(--panel); border-right: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 8px;
   position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.aside-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.aside-header h1 { margin: 0; min-width: 0; }
+aside.rail { padding: 12px 8px; align-items: center; }
+aside.rail > button:not(.icon-button) { width: 44px; padding: 8px 0; }
+.resizer { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; touch-action: none; }
+.resizer:hover, .resizer:focus-visible, body.resizing .resizer { background: var(--accent); opacity: .5; outline: none; }
+body.resizing { cursor: col-resize; user-select: none; }
+.list-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 16px 0 12px; }
+.list-header h2 { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.view-controls { display: flex; gap: 8px; }
+.view-controls .segmented button { padding: 5px 12px; font-size: .9rem; }
+.entries.grid { display: grid; align-items: start; }
+.entries.grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.entries.grid[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.entries.grid[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.entries.grid .field { display: grid; grid-template-columns: auto 1fr; }
+.entries.grid .field > button { grid-column: 1 / -1; }
+.entries.grid .secret { min-width: 0; }
+/* Reduz as colunas conforme o espaço da lista (que muda com a largura do menu). */
+.layout > main { container-type: inline-size; }
+@container (max-width: 900px) { .entries.grid[data-cols="4"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 680px) { .entries.grid[data-cols] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 440px) { .entries.grid[data-cols] { grid-template-columns: 1fr; } }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.setting-row > span { display: flex; flex-direction: column; }
+.center-text { text-align: center; }
 nav { display: flex; flex-direction: column; gap: 2px; }
 nav button { text-align: left; border-color: transparent; overflow-wrap: anywhere; }
 nav button.active { background: var(--bg); border-color: var(--line); font-weight: 600; }
@@ -116,4 +143,7 @@ kbd { font: .8rem ui-monospace, monospace; padding: 1px 5px; border: 1px solid v
 @media (max-width: 700px) {
   .layout { grid-template-columns: 1fr; }
   aside { border-right: 0; border-bottom: 1px solid var(--line); position: static; height: auto; }
+  .layout.collapsed { grid-template-columns: 1fr; }
+  aside.rail { flex-direction: row; }
+  .resizer { display: none; }
 }

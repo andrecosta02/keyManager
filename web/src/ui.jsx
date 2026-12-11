@@ -33,6 +33,41 @@ export function PasswordInput({ shown: controlled, onShownChange, ...props }) {
   );
 }
 
+// useState que lembra o valor neste navegador (preferências de tela, nunca dados do cofre).
+export function useLocalState(key, initial) {
+  const [value, setValue] = useState(() => {
+    try {
+      const saved = localStorage.getItem(key);
+      return saved === null ? initial : JSON.parse(saved);
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => { localStorage.setItem(key, JSON.stringify(value)); }, [key, value]);
+  return [value, setValue];
+}
+
+export function Segmented({ label, options, value, onChange }) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map(([optionValue, text, title]) => (
+        <button key={optionValue} type="button" role="radio" aria-checked={value === optionValue} title={title}
+          className={value === optionValue ? 'active' : ''} onClick={() => onChange(optionValue)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const PANEL = <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>;
+export function PanelIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PANEL}</svg>
+  );
+}
+
 // O zxcvbn (com dicionários) só é carregado quando o medidor aparece pela primeira vez.
 let strengthModule;
 const loadStrength = () => (strengthModule ??= import('../../shared/strength.js'));

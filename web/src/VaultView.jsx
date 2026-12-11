@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { api, post } from './api.js';
-import { EntryForm, GroupForm, HistoryForm, ImportForm, SettingsForm } from './forms.jsx';
-import { EyeButton } from './ui.jsx';
+import { api, post, setOnVerify, verified } from './api.js';
+import { EntryForm, GroupForm, HistoryForm, ImportForm, SettingsForm, VerifyForm } from './forms.jsx';
+import { EyeButton, PanelIcon, Segmented, useLocalState } from './ui.jsx';
+
+const SIDEBAR = { min: 200, max: 480, initial: 260 };
+const clamp = (n) => Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, Math.round(n)));
 
 // Grupos em ordem de árvore, com o nível e o caminho completo.
 export function tree(groups, parentId = null, depth = 0, prefix = '') {
@@ -27,17 +30,18 @@ function Entry({ entry, path, onEdit, onHistory, onDelete, notify }) {
     return () => clearTimeout(timer);
   }, [revealed]);
 
-  const act = (fn) => () => fn().catch((e) => notify(e.message));
+  const act = (fn) => () => fn().catch((e) => !e.cancelled && notify(e.message));
   const copyUser = act(async () => {
     await navigator.clipboard.writeText(entry.username);
     notify('Usuário copiado');
   });
   const copyPassword = act(async () => {
-    await post(`/entries/${entry.id}/copy`);
+    await verified(() => post(`/entries/${entry.id}/copy`));
     notify('Senha copiada. Será apagada em 30 segundos.');
   });
   const toggle = act(async () => {
-    setRevealed(revealed === null ? (await post(`/entries/${entry.id}/reveal`)).password : null);
+    if (revealed !== null) return setRevealed(null);
+    setRevealed((await verified(() => post(`/entries/${entry.id}/reveal`))).password);
   });
 
   return (
@@ -84,6 +88,41 @@ export default function VaultView({ hello, refreshStatus }) {
   const [toast, setToast] = useState('');
   const toastTimer = useRef();
   const searchRef = useRef();
+  const [verifyPrompt, setVerifyPrompt] = useState(null);
+  const [view, setView] = useLocalState('km-view', 'list');
+  const [columns, setColumns] = useLocalState('km-columns', 3);
+  const [collapsed, setCollapsed] = useLocalState('km-sidebar-collapsed', false);
+  const [sidebarWidth, setSidebarWidth] = useLocalState('km-sidebar-width', SIDEBAR.initial);
+
+  // A janela de confirmação é aberta pela api.js quando o servidor pede (ver/copiar senha).
+  useEffect(() => {
+    setOnVerify(() => new Promise((resolve, reject) => setVerifyPrompt({ resolve, reject })));
+  }, []);
+  const finishVerify = (ok) => {
+    if (ok) verifyPrompt.resolve();
+    else verifyPrompt.reject(Object.assign(new Error('Cancelado'), { cancelled: true }));
+    setVerifyPrompt(null);
+  };
+
+  // Arrastar a divisória redimensiona o menu; duplo clique volta ao tamanho padrão.
+  const startResize = (e) => {
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    document.body.classList.add('resizing');
+    const move = (ev) => setSidebarWidth(clamp(ev.clientX));
+    const stop = () => {
+      document.body.classList.remove('resizing');
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+  };
+  const resizeWithKeys = (e) => {
+    const step = { ArrowLeft: -20, ArrowRight: 20 }[e.key];
+    if (step) setSidebarWidth(clamp(sidebarWidth + step));
+  };
 
   const notify = useCallback((message) => {
     setToast(message);
@@ -111,23 +150,25 @@ export default function VaultView({ hello, refreshStatus }) {
   const lock = () => post('/lock').then(refreshStatus).catch((e) => notify(e.message));
   const newEntry = () => setModal({ type: 'entry', entry: { groupId: selected, description: '', username: '', url: '', notes: '' } });
 
-  // Atalhos: Ctrl+K (ou /) busca, Alt+N nova senha, Alt+B bloqueia, Esc fecha a janela aberta.
-  // (O Chrome não deixa sites usarem Ctrl+N.)
+  // Atalhos: Ctrl+K (ou /) busca, Alt+N nova senha, Alt+B bloqueia, Alt+M menu.
+  // O Esc é tratado por cada janela. (O Chrome não deixa sites usarem Ctrl+N.)
   useEffect(() => {
     const onKey = (e) => {
       const typing = e.target.closest?.('input, textarea, select');
-      if (e.key === 'Escape' && modal) {
-        setModal(null);
-      } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK' && !modal) {
+      const busy = modal || verifyPrompt;
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK' && !busy) {
         e.preventDefault();
         searchRef.current.focus();
         searchRef.current.select();
-      } else if (e.key === '/' && !typing && !modal) {
+      } else if (e.key === '/' && !typing && !busy) {
         e.preventDefault();
         searchRef.current.focus();
-      } else if (e.altKey && e.code === 'KeyN' && !modal) {
+      } else if (e.altKey && e.code === 'KeyN' && !busy) {
         e.preventDefault();
         newEntry();
+      } else if (e.altKey && e.code === 'KeyM' && !busy) {
+        e.preventDefault();
+        setCollapsed(!collapsed);
       } else if (e.altKey && e.code === 'KeyB') {
         e.preventDefault();
         lock();
@@ -172,9 +213,26 @@ export default function VaultView({ hello, refreshStatus }) {
   };
 
   return (
-    <div className="layout">
+    <div className={`layout${collapsed ? ' collapsed' : ''}`} style={{ '--sidebar': `${sidebarWidth}px` }}>
+      {collapsed ? (
+        <aside className="rail">
+          <button className="icon-button" onClick={() => setCollapsed(false)} title="Expandir menu (Alt+M)" aria-label="Expandir menu">
+            <PanelIcon />
+          </button>
+          <img src="/favicon.svg" alt="KeyManager" width="28" height="28" />
+          <div className="spacer" />
+          <button onClick={() => setModal({ type: 'import' })} title="Importar" aria-label="Importar">📥</button>
+          <button onClick={() => setModal({ type: 'settings' })} title="Configurações" aria-label="Configurações">⚙</button>
+          <button onClick={lock} title="Bloquear (Alt+B)" aria-label="Bloquear">🔒</button>
+        </aside>
+      ) : (
       <aside>
-        <h1><img src="/favicon.svg" alt="" width="24" height="24" /> KeyManager</h1>
+        <div className="aside-header">
+          <h1><img src="/favicon.svg" alt="" width="24" height="24" /> KeyManager</h1>
+          <button className="icon-button" onClick={() => setCollapsed(true)} title="Recolher menu (Alt+M)" aria-label="Recolher menu">
+            <PanelIcon />
+          </button>
+        </div>
         <nav>
           <button className={!current && !onlyAlerts ? 'active' : ''} onClick={() => select(null)}>Todas as senhas</button>
           {groups.map((g) => (
@@ -198,7 +256,12 @@ export default function VaultView({ hello, refreshStatus }) {
         <button onClick={() => setModal({ type: 'import' })}>Importar</button>
         <button onClick={() => setModal({ type: 'settings' })}>⚙ Configurações</button>
         <button onClick={lock} title="Alt+B">🔒 Bloquear</button>
+        <div className="resizer" role="separator" aria-orientation="vertical" aria-label="Largura do menu"
+          aria-valuemin={SIDEBAR.min} aria-valuemax={SIDEBAR.max} aria-valuenow={sidebarWidth} tabIndex={0}
+          title="Arraste para ajustar a largura (duplo clique volta ao padrão)"
+          onPointerDown={startResize} onKeyDown={resizeWithKeys} onDoubleClick={() => setSidebarWidth(SIDEBAR.initial)} />
       </aside>
+      )}
       <main>
         <header>
           <input ref={searchRef} type="search" placeholder="Buscar em todo o cofre… (Ctrl+K)" value={query}
@@ -211,9 +274,22 @@ export default function VaultView({ hello, refreshStatus }) {
             <button onClick={() => { setOnlyAlerts(!onlyAlerts); setQuery(''); }}>{onlyAlerts ? 'Ver todas' : 'Ver quais'}</button>
           </div>
         )}
-        <h2>{onlyAlerts ? 'Senhas com alerta' : q ? 'Resultado da busca' : current ? current.path : 'Todas as senhas'}</h2>
+        <div className="list-header">
+          <h2>
+            {onlyAlerts ? 'Senhas com alerta' : q ? 'Resultado da busca' : current ? current.path : 'Todas as senhas'}
+            <span className="muted count">{entries.length}</span>
+          </h2>
+          <div className="view-controls">
+            {view === 'grid' && (
+              <Segmented label="Colunas" value={columns} onChange={setColumns}
+                options={[[2, '2', '2 colunas'], [3, '3', '3 colunas'], [4, '4', '4 colunas']]} />
+            )}
+            <Segmented label="Visualização" value={view} onChange={setView}
+              options={[['list', '☰ Lista', 'Mostrar em lista'], ['grid', '▦ Grade', 'Mostrar em grade']]} />
+          </div>
+        </div>
         {entries.length === 0 && <p className="muted">Nenhuma senha aqui ainda.</p>}
-        <ul className="entries">
+        <ul className={`entries${view === 'grid' ? ' grid' : ''}`} data-cols={columns}>
           {entries.map((e) => (
             <Entry key={e.id} entry={e} notify={notify}
               path={groups.find((g) => g.id === e.groupId)?.path}
@@ -234,6 +310,7 @@ export default function VaultView({ hello, refreshStatus }) {
         <SettingsForm hello={hello} settings={data.settings} onSettingsSaved={load}
           refreshStatus={refreshStatus} onClose={close} notify={notify} />
       )}
+      {verifyPrompt && <VerifyForm hello={hello} onDone={() => finishVerify(true)} onCancel={() => finishVerify(false)} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

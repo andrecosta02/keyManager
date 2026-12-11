@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 const HISTORY_KEPT = 10;
 const DEFAULT_SETTINGS = {
   reuseAlert: true, ageAlert: true, weakAlert: true, maxAgeDays: 365,
-  lockOnWindowsLock: true, idleMinutes: 5,
+  lockOnWindowsLock: true, idleMinutes: 5, confirmCopy: false,
 };
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -124,7 +124,24 @@ export function createApp({ dataDir, port, webDir }) {
     res.json({ ok: true });
   }));
 
-  app.use('/api/hello', helloRoutes({ vault, startSession, origins, requireSession, limiter, wrap }));
+  // Com "confirmar antes de copiar" ligado, ver/copiar senhas exige ter confirmado
+  // a identidade (senha mestra ou Windows Hello) nos últimos 2 minutos.
+  const requireVerified = (req, res, next) => {
+    if (settingsOf(vault.data(req.vaultKey)).confirmCopy && !session.isVerified()) {
+      return res.status(403).json({ error: 'Confirme sua identidade para continuar', needsVerify: true });
+    }
+    next();
+  };
+
+  app.post('/api/verify', requireSession, limiter, wrap(async (req, res) => {
+    if (!(await vault.unlockWithPassword(String(req.body.password ?? '')))) return limiter.fail(res, 'Senha mestra incorreta');
+    limiter.reset();
+    session.verify();
+    res.json({ ok: true });
+  }));
+
+  const markVerified = () => session.verify();
+  app.use('/api/hello', helloRoutes({ vault, startSession, markVerified, origins, requireSession, limiter, wrap }));
 
   // Aplica uma alteração nos dados (síncrono, então não há concorrência).
   const mutate = (req, fn) => {
@@ -182,6 +199,7 @@ export function createApp({ dataDir, port, webDir }) {
         weakAlert: Boolean(merged.weakAlert),
         maxAgeDays: between(merged.maxAgeDays, 30, 3650, 'O prazo de senha antiga deve ficar entre 30 e 3650 dias'),
         lockOnWindowsLock: Boolean(merged.lockOnWindowsLock),
+        confirmCopy: Boolean(merged.confirmCopy),
         idleMinutes: between(merged.idleMinutes, 1, 60, 'O tempo de bloqueio deve ficar entre 1 e 60 minutos'),
       };
       return data.settings;
@@ -276,11 +294,11 @@ export function createApp({ dataDir, port, webDir }) {
   });
 
   // Senhas anteriores (da mais recente para a mais antiga).
-  app.post('/api/entries/:id/history', requireSession, (req, res) => {
+  app.post('/api/entries/:id/history', requireSession, requireVerified, (req, res) => {
     res.json({ history: find(vault.data(req.vaultKey).entries, req.params.id).history ?? [] });
   });
 
-  app.post('/api/entries/:id/history/:index/copy', requireSession, wrap(async (req, res) => {
+  app.post('/api/entries/:id/history/:index/copy', requireSession, requireVerified, wrap(async (req, res) => {
     const old = (find(vault.data(req.vaultKey).entries, req.params.id).history ?? [])[Number(req.params.index)];
     if (!old) throw bad('Item do histórico não encontrado', 404);
     await copySecret(old.password);
@@ -295,11 +313,11 @@ export function createApp({ dataDir, port, webDir }) {
     res.json({ ok: true });
   });
 
-  app.post('/api/entries/:id/reveal', requireSession, (req, res) => {
+  app.post('/api/entries/:id/reveal', requireSession, requireVerified, (req, res) => {
     res.json({ password: find(vault.data(req.vaultKey).entries, req.params.id).password });
   });
 
-  app.post('/api/entries/:id/copy', requireSession, wrap(async (req, res) => {
+  app.post('/api/entries/:id/copy', requireSession, requireVerified, wrap(async (req, res) => {
     await copySecret(find(vault.data(req.vaultKey).entries, req.params.id).password);
     res.json({ ok: true });
   }));
