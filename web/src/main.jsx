@@ -19,9 +19,17 @@ function App() {
   useEffect(() => {
     setOnLocked(refresh);
     refresh();
-    // Percebe o bloqueio automático feito pelo servidor.
+    // Percebe o bloqueio automático feito pelo servidor; ao voltar para a aba
+    // (ex.: depois de desbloquear o Windows), confere na hora.
     const timer = setInterval(refresh, 15_000);
-    return () => clearInterval(timer);
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [refresh]);
 
   if (error) return <p className="center">Servidor indisponível: {error}</p>;

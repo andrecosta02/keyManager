@@ -39,6 +39,57 @@ if ([System.Windows.Forms.Clipboard]::GetText() -ceq $secret) { [System.Windows.
   return powershell(script, Buffer.from(text, 'utf8').toString('base64'), { waitFor: 'COPIED' });
 }
 
+// Avisa (onLock) quando a sessão do Windows é bloqueada (Win+L, troca de usuário)
+// ou o computador entra/sai de suspensão. O vigia encerra sozinho se o Node morrer.
+const WATCHER = `
+$ProgressPreference = 'SilentlyContinue'
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using Microsoft.Win32;
+public static class KmWatch {
+  static void Say(string s) { Console.WriteLine(s); Console.Out.Flush(); }
+  public static void Run(int parent) {
+    SystemEvents.SessionSwitch += (o, e) => {
+      if (e.Reason == SessionSwitchReason.SessionLock || e.Reason == SessionSwitchReason.ConsoleDisconnect
+        || e.Reason == SessionSwitchReason.RemoteDisconnect) Say("LOCK");
+    };
+    SystemEvents.PowerModeChanged += (o, e) => { if (e.Mode != PowerModes.StatusChange) Say("LOCK"); };
+    var timer = new System.Windows.Forms.Timer { Interval = 5000 };
+    timer.Tick += (o, e) => { try { Process.GetProcessById(parent); } catch { Environment.Exit(0); } };
+    timer.Start();
+    Say("READY");
+    System.Windows.Forms.Application.Run();
+  }
+}
+'@
+[KmWatch]::Run(${process.pid})
+`;
+
+export function watchSessionLock(onLock, onError = () => {}) {
+  const start = () => {
+    const child = spawn('powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', Buffer.from(WATCHER, 'utf16le').toString('base64')],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let buffer = '';
+    child.stdout.on('data', (d) => {
+      buffer += d;
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop();
+      if (lines.includes('LOCK')) onLock();
+    });
+    child.stderr.on('data', (d) => {
+      const message = String(d).trim();
+      if (message && !message.startsWith('#< CLIXML')) onError(message);
+    });
+    child.on('exit', (code) => {
+      onError(`Vigia do bloqueio do Windows saiu (código ${code}); reiniciando`);
+      setTimeout(start, 10_000).unref();
+    });
+  };
+  start();
+}
+
 // DPAPI: cifra com uma chave atrelada ao usuário do Windows.
 function dpapi(method, base64) {
   const script = `

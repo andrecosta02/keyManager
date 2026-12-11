@@ -4,14 +4,13 @@ import crypto from 'node:crypto';
 const COOKIE = 'km_session';
 
 export class Session {
-  constructor(idleMs) {
-    this.idleMs = idleMs;
+  constructor() {
     this.current = null;
     setInterval(() => this.expire(), 10_000).unref();
   }
 
   expire() {
-    if (this.current && Date.now() - this.current.seen > this.idleMs) this.lock();
+    if (this.current && Date.now() - this.current.seen > this.current.idleMs) this.lock();
   }
 
   lock() {
@@ -19,10 +18,23 @@ export class Session {
     this.current = null;
   }
 
-  start(res, key) {
+  // Aplica as configurações de bloqueio à sessão aberta.
+  configure({ idleMinutes, lockOnWindowsLock }) {
+    if (!this.current) return;
+    this.current.idleMs = idleMinutes * 60_000;
+    this.current.lockOnWindowsLock = lockOnWindowsLock;
+  }
+
+  // Chamado quando o Windows é bloqueado ou entra em suspensão.
+  windowsLocked() {
+    if (this.current?.lockOnWindowsLock) this.lock();
+  }
+
+  start(res, key, settings) {
     this.lock();
     const token = crypto.randomBytes(32).toString('base64url');
     this.current = { token: Buffer.from(token), key, seen: Date.now() };
+    this.configure(settings);
     res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'strict', path: '/' });
   }
 

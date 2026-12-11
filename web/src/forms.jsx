@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api, post, helloRegister } from './api.js';
 import { getTheme, setTheme } from './theme.js';
+import { EyeButton, PasswordInput, StrengthMeter } from './ui.jsx';
 
 const THEMES = [['auto', '🖥 Automático'], ['light', '☀️ Claro'], ['dark', '🌙 Escuro']];
 
@@ -96,15 +97,13 @@ export function EntryForm({ entry, groups, onClose, onSaved }) {
             <label>Descrição<input value={form.description} onChange={set('description')} required autoFocus /></label>
             <label>Usuário<input value={form.username} onChange={set('username')} autoComplete="off" /></label>
             <label>Senha{entry.id && ' (deixe em branco para manter a atual)'}
-              <input type={show ? 'text' : 'password'} value={form.password} onChange={set('password')}
+              <PasswordInput value={form.password} onChange={set('password')} shown={show} onShownChange={setShow}
                 required={!entry.id} autoComplete="new-password" />
             </label>
-            <div className="row">
-              <button type="button" onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Mostrar'}</button>
-              <button type="button" onClick={() => { setForm({ ...form, password: generatePassword() }); setShow(true); }}>
-                Gerar senha forte
-              </button>
-            </div>
+            <StrengthMeter password={form.password} />
+            <button type="button" onClick={() => { setForm({ ...form, password: generatePassword() }); setShow(true); }}>
+              Gerar senha forte
+            </button>
           </div>
           <div className="form-column">
             <label>Grupo
@@ -117,6 +116,43 @@ export function EntryForm({ entry, groups, onClose, onSaved }) {
         {error}
         <button className="primary" disabled={busy}>Salvar</button>
       </form>
+    </Modal>
+  );
+}
+
+const date = (iso) => new Date(iso).toLocaleDateString('pt-BR');
+
+export function HistoryForm({ entry, onClose, notify }) {
+  const [items, setItems] = useState(null);
+  const [shown, setShown] = useState({});
+
+  useEffect(() => {
+    post(`/entries/${entry.id}/history`).then((r) => setItems(r.history)).catch((e) => notify(e.message));
+  }, [entry.id, notify]);
+
+  const copy = (index) => post(`/entries/${entry.id}/history/${index}/copy`)
+    .then(() => notify('Senha antiga copiada. Será apagada em 30 segundos.'))
+    .catch((e) => notify(e.message));
+
+  return (
+    <Modal title={`Senhas anteriores: ${entry.description}`} onClose={onClose}>
+      {!items ? <p className="muted">Carregando…</p> : (
+        <ul className="history">
+          {items.map((item, i) => (
+            <li key={item.until}>
+              <span className="muted">Usada de {date(item.since)} até {date(item.until)}</span>
+              <div className="field">
+                <span className="secret">
+                  <code>{shown[i] ? item.password : '**********'}</code>
+                  <EyeButton shown={Boolean(shown[i])} onClick={() => setShown({ ...shown, [i]: !shown[i] })} />
+                </span>
+                <button type="button" onClick={() => copy(i)}>Copiar</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted">São guardadas as 10 últimas senhas de cada item.</p>
     </Modal>
   );
 }
@@ -167,11 +203,17 @@ export function ImportForm({ groupId: initial, groups, onClose, onSaved }) {
 
 export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, onClose, notify }) {
   const [prefs, setPrefs] = useState(settings);
-  const alerts = useSubmit(async () => {
-    await api('/settings', { method: 'PUT', body: { ...prefs, maxAgeDays: Number(prefs.maxAgeDays) } });
+  const check = (key) => ({ checked: prefs[key], onChange: (e) => setPrefs({ ...prefs, [key]: e.target.checked }) });
+  const savePrefs = (message) => async () => {
+    await api('/settings', {
+      method: 'PUT',
+      body: { ...prefs, maxAgeDays: Number(prefs.maxAgeDays), idleMinutes: Number(prefs.idleMinutes) },
+    });
     onSettingsSaved();
-    notify('Alertas atualizados');
-  });
+    notify(message);
+  };
+  const alerts = useSubmit(savePrefs('Alertas atualizados'));
+  const locking = useSubmit(savePrefs('Bloqueio atualizado'));
   const [helloPassword, setHelloPassword] = useState('');
   const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
   const set = (key) => (e) => setPasswords({ ...passwords, [key]: e.target.value });
@@ -205,14 +247,46 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
           </section>
 
           <section>
+            <h4>Bloqueio</h4>
+            <form onSubmit={locking.submit}>
+              <label className="check">
+                <input type="checkbox" {...check('lockOnWindowsLock')} />
+                Bloquear junto com o Windows (Win+L, suspensão)
+              </label>
+              <label>Bloquear após ficar sem uso por (minutos)
+                <input type="number" min="1" max="60" required value={prefs.idleMinutes}
+                  onChange={(e) => setPrefs({ ...prefs, idleMinutes: e.target.value })} />
+              </label>
+              {locking.error}
+              <button disabled={locking.busy}>Salvar bloqueio</button>
+            </form>
+          </section>
+
+          <section>
+            <h4>Atalhos</h4>
+            <ul className="shortcuts muted">
+              <li><kbd>Ctrl</kbd>+<kbd>K</kbd> buscar</li>
+              <li><kbd>Alt</kbd>+<kbd>N</kbd> nova senha</li>
+              <li><kbd>Alt</kbd>+<kbd>B</kbd> bloquear</li>
+              <li><kbd>Esc</kbd> fechar janela</li>
+            </ul>
+          </section>
+        </div>
+
+        <div className="settings-column">
+          <section>
             <h4>Alertas</h4>
             <form onSubmit={alerts.submit}>
               <label className="check">
-                <input type="checkbox" checked={prefs.reuseAlert} onChange={(e) => setPrefs({ ...prefs, reuseAlert: e.target.checked })} />
+                <input type="checkbox" {...check('reuseAlert')} />
                 Avisar quando a mesma senha for usada em mais de um lugar
               </label>
               <label className="check">
-                <input type="checkbox" checked={prefs.ageAlert} onChange={(e) => setPrefs({ ...prefs, ageAlert: e.target.checked })} />
+                <input type="checkbox" {...check('weakAlert')} />
+                Avisar sobre senhas fracas
+              </label>
+              <label className="check">
+                <input type="checkbox" {...check('ageAlert')} />
                 Avisar sobre senhas antigas
               </label>
               <label>Considerar antiga depois de (dias)
@@ -237,11 +311,11 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
             <p className="muted">{hello ? 'Ativado neste computador.' : 'Entre com a digital em vez da senha mestra.'}</p>
             <form onSubmit={register.submit}>
               <label>Confirme a senha mestra
-                <input type="password" value={helloPassword} onChange={(e) => setHelloPassword(e.target.value)} required />
+                <PasswordInput value={helloPassword} onChange={(e) => setHelloPassword(e.target.value)} required />
               </label>
               {register.error}
               <div className="row">
-                <button className="primary" disabled={register.busy}>{hello ? 'Cadastrar novamente' : 'Ativar'}</button>
+                <button className="primary" disabled={register.busy}>{hello ? 'Recadastrar' : 'Ativar'}</button>
                 {hello && <button type="button" className="danger" onClick={() => disable().catch((e) => notify(e.message))}>Desativar</button>}
               </div>
             </form>
@@ -250,9 +324,9 @@ export function SettingsForm({ hello, settings, onSettingsSaved, refreshStatus, 
           <section>
             <h4>Trocar senha mestra</h4>
             <form onSubmit={change.submit}>
-              <label>Atual<input type="password" value={passwords.current} onChange={set('current')} required /></label>
-              <label>Nova (mínimo 12)<input type="password" value={passwords.next} onChange={set('next')} required minLength="12" /></label>
-              <label>Repita a nova<input type="password" value={passwords.confirm} onChange={set('confirm')} required /></label>
+              <label>Atual<PasswordInput value={passwords.current} onChange={set('current')} required /></label>
+              <label>Nova (mínimo 12)<PasswordInput value={passwords.next} onChange={set('next')} required minLength="12" /></label>
+              <label>Repita a nova<PasswordInput value={passwords.confirm} onChange={set('confirm')} required /></label>
               {change.error}
               <button disabled={change.busy}>Alterar</button>
             </form>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, post } from './api.js';
-import { EntryForm, GroupForm, ImportForm, SettingsForm } from './forms.jsx';
+import { EntryForm, GroupForm, HistoryForm, ImportForm, SettingsForm } from './forms.jsx';
+import { EyeButton } from './ui.jsx';
 
 // Grupos em ordem de árvore, com o nível e o caminho completo.
 export function tree(groups, parentId = null, depth = 0, prefix = '') {
@@ -13,10 +14,11 @@ export function tree(groups, parentId = null, depth = 0, prefix = '') {
     });
 }
 
-const hasAlert = (e) => Boolean(e.alerts?.reusedWith || e.alerts?.ageDays);
+const hasAlert = (e) => Boolean(e.alerts?.reusedWith || e.alerts?.ageDays || e.alerts?.weak);
 const normalize = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
-function Entry({ entry, path, onEdit, onDelete, notify }) {
+function Entry({ entry, path, onEdit, onHistory, onDelete, notify }) {
   const [revealed, setRevealed] = useState(null);
 
   useEffect(() => {
@@ -46,22 +48,26 @@ function Entry({ entry, path, onEdit, onDelete, notify }) {
         {entry.alerts?.reusedWith && (
           <span className="badge">⚠ Mesma senha de: {entry.alerts.reusedWith.join(', ')}</span>
         )}
+        {entry.alerts?.weak && <span className="badge">⚠ Senha fraca</span>}
         {entry.alerts?.ageDays && <span className="badge">⚠ Senha trocada há {entry.alerts.ageDays} dias</span>}
         {/^https?:\/\//i.test(entry.url) && <a href={entry.url} target="_blank" rel="noreferrer">{entry.url}</a>}
         {entry.notes && <span className="muted notes">{entry.notes}</span>}
       </div>
       <div className="field">
         <span className="muted">Usuário</span>
-        <code>{entry.username || '—'}</code>
+        <span className="secret"><code>{entry.username || '—'}</code></span>
         <button onClick={copyUser} disabled={!entry.username}>Copiar usuário</button>
       </div>
       <div className="field">
         <span className="muted">Senha</span>
-        <code>{revealed ?? '**********'}</code>
-        <button onClick={toggle}>{revealed === null ? 'Mostrar' : 'Ocultar'}</button>
+        <span className="secret">
+          <code>{revealed ?? '**********'}</code>
+          <EyeButton shown={revealed !== null} onClick={toggle} />
+        </span>
         <button className="primary" onClick={copyPassword}>Copiar senha</button>
       </div>
       <div className="entry-actions">
+        {entry.historyCount > 0 && <button onClick={onHistory}>🕘 Senhas anteriores ({entry.historyCount})</button>}
         <button onClick={onEdit}>Editar</button>
         <button className="danger" onClick={onDelete}>Excluir</button>
       </div>
@@ -77,6 +83,7 @@ export default function VaultView({ hello, refreshStatus }) {
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef();
+  const searchRef = useRef();
 
   const notify = useCallback((message) => {
     setToast(message);
@@ -99,6 +106,37 @@ export default function VaultView({ hello, refreshStatus }) {
     return () => events.forEach((e) => window.removeEventListener(e, ping));
   }, []);
 
+  const close = () => setModal(null);
+  const saved = () => { close(); load(); };
+  const lock = () => post('/lock').then(refreshStatus).catch((e) => notify(e.message));
+  const newEntry = () => setModal({ type: 'entry', entry: { groupId: selected, description: '', username: '', url: '', notes: '' } });
+
+  // Atalhos: Ctrl+K (ou /) busca, Alt+N nova senha, Alt+B bloqueia, Esc fecha a janela aberta.
+  // (O Chrome não deixa sites usarem Ctrl+N.)
+  useEffect(() => {
+    const onKey = (e) => {
+      const typing = e.target.closest?.('input, textarea, select');
+      if (e.key === 'Escape' && modal) {
+        setModal(null);
+      } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK' && !modal) {
+        e.preventDefault();
+        searchRef.current.focus();
+        searchRef.current.select();
+      } else if (e.key === '/' && !typing && !modal) {
+        e.preventDefault();
+        searchRef.current.focus();
+      } else if (e.altKey && e.code === 'KeyN' && !modal) {
+        e.preventDefault();
+        newEntry();
+      } else if (e.altKey && e.code === 'KeyB') {
+        e.preventDefault();
+        lock();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const groups = tree(data.groups);
   const current = groups.find((g) => g.id === selected);
   // Um grupo mostra também as senhas dos seus subgrupos; a busca olha o cofre inteiro.
@@ -113,11 +151,12 @@ export default function VaultView({ hello, refreshStatus }) {
     })
     .sort((a, b) => a.description.localeCompare(b.description, 'pt-BR'));
 
-  const reused = data.entries.filter((e) => e.alerts?.reusedWith).length;
-  const old = data.entries.filter((e) => e.alerts?.ageDays).length;
+  const count = (key) => data.entries.filter((e) => e.alerts?.[key]).length;
+  const [reused, weak, old] = [count('reusedWith'), count('weak'), count('ageDays')];
   const summary = [
-    reused && `${reused} ${reused > 1 ? 'senhas repetidas' : 'senha repetida'}`,
-    old && `${old} ${old > 1 ? 'senhas antigas' : 'senha antiga'} (mais de ${data.settings.maxAgeDays} dias)`,
+    reused && plural(reused, 'senha repetida', 'senhas repetidas'),
+    weak && plural(weak, 'senha fraca', 'senhas fracas'),
+    old && `${plural(old, 'senha antiga', 'senhas antigas')} (mais de ${data.settings.maxAgeDays} dias)`,
   ].filter(Boolean).join(' · ');
   const select = (id) => { setSelected(id); setQuery(''); setOnlyAlerts(false); };
 
@@ -131,10 +170,6 @@ export default function VaultView({ hello, refreshStatus }) {
       notify(e.message);
     }
   };
-
-  const close = () => setModal(null);
-  const saved = () => { close(); load(); };
-  const lock = () => post('/lock').then(refreshStatus).catch((e) => notify(e.message));
 
   return (
     <div className="layout">
@@ -162,16 +197,13 @@ export default function VaultView({ hello, refreshStatus }) {
         <div className="spacer" />
         <button onClick={() => setModal({ type: 'import' })}>Importar</button>
         <button onClick={() => setModal({ type: 'settings' })}>⚙ Configurações</button>
-        <button onClick={lock}>🔒 Bloquear</button>
+        <button onClick={lock} title="Alt+B">🔒 Bloquear</button>
       </aside>
       <main>
         <header>
-          <input type="search" placeholder="Buscar em todo o cofre…" value={query}
+          <input ref={searchRef} type="search" placeholder="Buscar em todo o cofre… (Ctrl+K)" value={query}
             onChange={(e) => { setQuery(e.target.value); setOnlyAlerts(false); }} />
-          <button className="primary"
-            onClick={() => setModal({ type: 'entry', entry: { groupId: selected, description: '', username: '', url: '', notes: '' } })}>
-            + Nova senha
-          </button>
+          <button className="primary" onClick={newEntry} title="Alt+N">+ Nova senha</button>
         </header>
         {summary && (
           <div className="alert-banner" role="status">
@@ -186,15 +218,17 @@ export default function VaultView({ hello, refreshStatus }) {
             <Entry key={e.id} entry={e} notify={notify}
               path={groups.find((g) => g.id === e.groupId)?.path}
               onEdit={() => setModal({ type: 'entry', entry: e })}
+              onHistory={() => setModal({ type: 'history', entry: e })}
               onDelete={() => remove(`/entries/${e.id}`, `Excluir "${e.description}"?`)} />
           ))}
         </ul>
       </main>
       {modal?.type === 'entry' && <EntryForm entry={modal.entry} groups={groups} onClose={close} onSaved={saved} />}
+      {modal?.type === 'history' && <HistoryForm entry={modal.entry} onClose={close} notify={notify} />}
       {modal?.type === 'group' && <GroupForm group={modal.group} groups={groups} onClose={close} onSaved={saved} />}
       {modal?.type === 'import' && (
         <ImportForm groupId={selected} groups={groups} onClose={close}
-          onSaved={(count) => { saved(); notify(`${count} senha(s) importada(s)`); }} />
+          onSaved={(n) => { saved(); notify(`${n} senha(s) importada(s)`); }} />
       )}
       {modal?.type === 'settings' && (
         <SettingsForm hello={hello} settings={data.settings} onSettingsSaved={load}

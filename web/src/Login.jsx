@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { post, helloLogin } from './api.js';
+import { PasswordInput } from './ui.jsx';
 
 export default function Login({ status, onDone }) {
   const [password, setPassword] = useState('');
@@ -47,12 +48,12 @@ export default function Login({ status, onDone }) {
           </>
         )}
         <label>Senha mestra
-          <input type="password" value={password} autoFocus required minLength={setup ? 12 : undefined}
+          <PasswordInput value={password} autoFocus required minLength={setup ? 12 : undefined}
             autoComplete="off" onChange={(e) => setPassword(e.target.value)} />
         </label>
         {setup && (
           <label>Repita a senha mestra
-            <input type="password" value={confirm} required autoComplete="off" onChange={(e) => setConfirm(e.target.value)} />
+            <PasswordInput value={confirm} required autoComplete="off" onChange={(e) => setConfirm(e.target.value)} />
           </label>
         )}
         <button className={status.hello ? '' : 'primary'} disabled={busy}>

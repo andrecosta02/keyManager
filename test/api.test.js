@@ -34,8 +34,10 @@ function call(method, url, body, headers = {}) {
   });
 }
 
+let app;
 before(() => new Promise((resolve) => {
-  server = createApp({ dataDir, port }).listen(port, '127.0.0.1', resolve);
+  app = createApp({ dataDir, port });
+  server = app.listen(port, '127.0.0.1', resolve);
 }));
 after(() => {
   server.close();
@@ -86,15 +88,39 @@ test('alertas de senha repetida, configuráveis', async () => {
   const flagged = (await call('GET', '/api/vault')).body.entries.filter((e) => e.alerts.reusedWith);
   assert.deepEqual(flagged.map((e) => e.alerts.reusedWith).sort(), [['Banco'], ['VPN 2']]);
 
-  assert.equal((await call('PUT', '/api/settings', { reuseAlert: false, ageAlert: true, maxAgeDays: 5 })).status, 400);
-  await call('PUT', '/api/settings', { reuseAlert: false, ageAlert: true, maxAgeDays: 30 });
+  assert.equal((await call('PUT', '/api/settings', { maxAgeDays: 5 })).status, 400);
+  assert.equal((await call('PUT', '/api/settings', { idleMinutes: 0 })).status, 400);
+  await call('PUT', '/api/settings', { reuseAlert: false, weakAlert: false, maxAgeDays: 30 });
   const list = (await call('GET', '/api/vault')).body;
   assert.equal(list.settings.reuseAlert, false);
-  assert.ok(list.entries.every((e) => !e.alerts.reusedWith && !e.alerts.ageDays));
+  assert.equal(list.settings.idleMinutes, 5, 'alteração parcial mantém o resto');
+  assert.ok(list.entries.every((e) => !e.alerts.reusedWith && !e.alerts.ageDays && !e.alerts.weak));
 
   const banco = list.entries.find((e) => e.description === 'Banco');
   await call('DELETE', `/api/entries/${banco.id}`);
-  await call('PUT', '/api/settings', { reuseAlert: true, ageAlert: true, maxAgeDays: 365 });
+  await call('PUT', '/api/settings', { reuseAlert: true, weakAlert: true, maxAgeDays: 365 });
+});
+
+test('alerta de senha fraca', async () => {
+  await call('POST', '/api/entries', { description: 'Fraca', password: 'senha123' });
+  const entries = (await call('GET', '/api/vault')).body.entries;
+  assert.equal(entries.find((e) => e.description === 'Fraca').alerts.weak, true);
+  assert.equal(entries.find((e) => e.description === 'VPN 2').alerts.weak, undefined);
+  await call('DELETE', `/api/entries/${entries.find((e) => e.description === 'Fraca').id}`);
+});
+
+test('histórico de senhas', async () => {
+  const { id } = (await call('GET', '/api/vault')).body.entries.find((e) => e.description === 'VPN 2');
+  const edit = (password) => call('PUT', `/api/entries/${id}`, { description: 'VPN 2', username: 'ana', password });
+  await edit('segunda-Senha!42');
+  await edit('segunda-Senha!42'); // mesma senha: não cria histórico
+  await edit('terceira-Senha!43');
+  const { history } = (await call('POST', `/api/entries/${id}/history`, {})).body;
+  assert.deepEqual(history.map((h) => h.password), ['segunda-Senha!42', secret]);
+  const listed = (await call('GET', '/api/vault')).body;
+  assert.equal(listed.entries.find((e) => e.id === id).historyCount, 2);
+  assert.ok(!JSON.stringify(listed).includes('segunda-Senha'), 'a listagem não pode conter senhas antigas');
+  await edit(secret);
 });
 
 test('nada em texto puro no disco', () => {
@@ -109,6 +135,16 @@ test('troca da senha mestra', async () => {
   assert.equal((await call('POST', '/api/login', { password: master })).status, 401);
   assert.equal((await call('POST', '/api/login', { password: next })).status, 200);
   assert.equal((await call('POST', '/api/master-password', { current: next, next: master })).status, 200);
+});
+
+test('bloqueio junto com o Windows respeita a configuração', async () => {
+  await call('PUT', '/api/settings', { lockOnWindowsLock: false });
+  app.locals.onWindowsLock();
+  assert.equal((await call('GET', '/api/vault')).status, 200);
+  await call('PUT', '/api/settings', { lockOnWindowsLock: true });
+  app.locals.onWindowsLock();
+  assert.equal((await call('GET', '/api/vault')).status, 401);
+  assert.equal((await call('POST', '/api/login', { password: master })).status, 200);
 });
 
 test('bloqueio, login e limite de tentativas', async () => {

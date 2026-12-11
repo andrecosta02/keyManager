@@ -11,7 +11,7 @@ import { dpapiProtect, dpapiUnprotect } from './windows.js';
 
 const RP_ID = 'localhost';
 
-export function helloRoutes({ vault, session, origins, requireSession, limiter, wrap }) {
+export function helloRoutes({ vault, startSession, origins, requireSession, limiter, wrap }) {
   const router = express.Router();
   const challenges = new Map(); // tipo -> { challenge, expires, ... }
 
@@ -129,7 +129,7 @@ export function helloRoutes({ vault, session, origins, requireSession, limiter, 
       key = await dpapiUnprotect(credential.blob);
     }
     vault.write(doc);
-    session.start(res, key);
+    startSession(res, key);
     res.json({ ok: true });
   }));
 

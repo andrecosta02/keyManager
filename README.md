@@ -29,14 +29,18 @@ e tudo organizado em grupos.
 | 👆 **Windows Hello** | Entre com a digital ou o rosto, sem digitar a senha mestra. |
 | 📁 **Grupos e subgrupos** | Organize como quiser: `Trabalho / Servidores`, `Pessoal / Bancos`... |
 | 📋 **Cópia segura** | A senha copiada não vai para o histórico do Win+V nem para a nuvem, e some da área de transferência em 30 segundos. |
-| ⚠️ **Alertas** | Avisa sobre senhas repetidas e senhas antigas (dá para desligar nas configurações). |
+| ⚠️ **Alertas** | Avisa sobre senhas repetidas, fracas e antigas (cada alerta pode ser desligado nas configurações). |
+| 💪 **Medidor de força** | Mostra a força da senha enquanto você digita, com dicionários em português ([zxcvbn](https://github.com/zxcvbn-ts/zxcvbn)). |
+| 🕘 **Senhas anteriores** | Ao trocar uma senha, a antiga fica guardada (últimas 10 por item), para quando o site não aceitar a troca. |
 | 🎲 **Gerador de senhas** | Senhas fortes de 20 caracteres com um clique. |
 | 🔎 **Busca** | Encontra por descrição, usuário, endereço ou observação, sem diferenciar acentos. |
 | 📥 **Importação** | Cole as senhas do bloco de notas (`descrição;usuário;senha`) e importe tudo de uma vez. |
 | 💾 **Backup** | Cópia automática diária, mais um botão para baixar o cofre criptografado. |
-| 🔒 **Bloqueio automático** | Fecha o cofre após 5 minutos sem uso. |
+| 🔒 **Bloqueio automático** | Fecha o cofre junto com o Windows (Win+L, suspensão) e depois de alguns minutos sem uso (5 por padrão, configurável). |
 | 🚀 **Inicia com o Windows** | Sobe sozinho, sem janela, sempre que você entra no Windows. |
+| ⌨️ **Atalhos** | `Ctrl+K` busca, `Alt+N` nova senha, `Alt+B` bloqueia, `Esc` fecha janelas. |
 | 🌗 **Tema claro e escuro** | Escolha em **⚙ Configurações → Aparência**, ou deixe no automático para seguir o Windows. |
+| 📴 **100% local** | Nenhuma comunicação com a internet: nem login, nem análise de senhas, nem telemetria. |
 
 ## 📸 Telas
 
@@ -46,12 +50,15 @@ e tudo organizado em grupos.
     <td width="50%"><img src="docs/screenshots/grupos.png" alt="Grupos" /><p align="center"><b>Grupos e subgrupos</b>, com a senha revelada por 15s</p></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/alertas.png" alt="Alertas" /><p align="center"><b>Alertas</b> de senhas repetidas e antigas</p></td>
-    <td><img src="docs/screenshots/nova-senha.png" alt="Nova senha" /><p align="center"><b>Nova senha</b> com o gerador</p></td>
+    <td><img src="docs/screenshots/alertas.png" alt="Alertas" /><p align="center"><b>Alertas</b> de senhas repetidas, fracas e antigas</p></td>
+    <td><img src="docs/screenshots/nova-senha.png" alt="Nova senha" /><p align="center"><b>Nova senha</b> com gerador e medidor de força</p></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/configuracoes.png" alt="Configurações" /><p align="center"><b>Configurações</b>: aparência, alertas, Windows Hello, senha mestra e backup</p></td>
+    <td><img src="docs/screenshots/historico.png" alt="Senhas anteriores" /><p align="center"><b>Senhas anteriores</b> de cada item</p></td>
     <td><img src="docs/screenshots/tema-claro.png" alt="Tema claro" /><p align="center"><b>Tema claro</b></p></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/configuracoes.png" alt="Configurações" /><p align="center"><b>Configurações</b>: aparência, bloqueio, alertas, backup, Windows Hello e senha mestra</p></td>
   </tr>
 </table>
 
@@ -141,7 +148,9 @@ flowchart LR
 - **Windows Hello:** usa a extensão **PRF do WebAuthn**, em que a própria biometria gera a chave. Se o navegador não suportar PRF, a chave é protegida pela **DPAPI** do Windows e só é liberada depois que o servidor valida a assinatura do Hello.
 - **Só no seu computador:** o servidor escuta apenas em `127.0.0.1`/`::1` e recusa requisições de outros sites (verificação de `Host`, `Origin` e cabeçalho próprio, contra CSRF e DNS rebinding).
 - **Contra força bruta:** após 5 senhas erradas, o login fica bloqueado por um tempo que dobra a cada novo erro.
-- **Nada sobra na tela nem na memória:** a listagem nunca recebe as senhas, só a que você pediu para ver ou copiar. A chave fica na memória apenas enquanto o cofre está aberto.
+- **Nada sobra na tela nem na memória:** a listagem nunca recebe as senhas (nem as anteriores), só a que você pediu para ver ou copiar. A chave fica na memória apenas enquanto o cofre está aberto.
+- **Bloqueia com o Windows:** ao bloquear a tela (Win+L) ou suspender o notebook, a chave é apagada da memória na hora.
+- **Sem internet:** o KeyManager não faz nenhuma requisição externa. Até a análise de força das senhas roda localmente.
 
 ## 💾 Onde ficam os dados
 
@@ -212,7 +221,8 @@ keyManager/
 │   ├── vault.js         # Leitura/gravação do cofre e backups
 │   ├── session.js       # Sessão e bloqueio automático
 │   ├── hello.js         # Windows Hello (WebAuthn)
-│   └── windows.js       # Área de transferência e DPAPI
+│   └── windows.js       # Área de transferência, DPAPI e bloqueio do Windows
+├── shared/strength.js   # Força da senha (usado no servidor e no navegador)
 ├── web/                 # Frontend (React + Vite)
 │   └── src/
 ├── scripts/             # Inicialização com o Windows
